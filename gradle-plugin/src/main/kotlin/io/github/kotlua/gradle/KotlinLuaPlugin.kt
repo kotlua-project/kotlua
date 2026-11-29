@@ -83,6 +83,14 @@ class KotlinLuaPlugin @Inject constructor(
             }
         }
 
+        project.configurations.named(luaMain.implementationConfigurationName) {
+            extendsFrom(project.configurations.getByName(commonMain.implementationConfigurationName))
+        }
+
+        project.configurations.named(luaMain.compileOnlyConfigurationName) {
+            extendsFrom(project.configurations.getByName(commonMain.compileOnlyConfigurationName))
+        }
+
         project.tasks.named("assemble").configure {
             dependsOn(linkTask)
         }
@@ -94,7 +102,7 @@ class KotlinLuaPlugin @Inject constructor(
 
         if (withStdlib.get()) {
             project.dependencies.add(
-                luaMain.implementationConfigurationName,
+                commonMain.implementationConfigurationName,
                 "${KotluaBuildConfig.GROUP}:${KotluaBuildConfig.STDLIB_ARTIFACT}:${KotluaBuildConfig.VERSION}",
             )
         }

@@ -27,8 +27,8 @@ kotlin {
 
 dependencies {
     api(libs.kotlin.gradle.plugin)
-    implementation("$group:kotlua-compiler-api:$version")
-    implementation("$group:kotlua-tooling-model:$version")
+    implementation("$group:kotlua-compiler-api:2.4.21-0.1.0")
+    implementation("$group:kotlua-tooling-model:2.4.21-0.1.0")
     compileOnly(libs.kotlin.compiler.embeddable)
 }
 

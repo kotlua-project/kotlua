@@ -395,6 +395,10 @@ class StateMachineBuilder(
         }
     }
 
+    override fun visitFunction(declaration: IrFunction) = addStatement(declaration)
+
+    override fun visitClass(declaration: IrClass) = addStatement(declaration)
+
     private fun hasContinueToLoop(loop: IrLoop): Boolean {
         var found = false
         loop.body?.acceptVoid(

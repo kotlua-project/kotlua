@@ -23,24 +23,81 @@ import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
+import org.jetbrains.kotlin.ir.symbols.IrClassifierSymbol
+import org.jetbrains.kotlin.ir.symbols.IrScriptSymbol
+import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
+import org.jetbrains.kotlin.ir.types.IrDynamicType
+import org.jetbrains.kotlin.ir.types.IrErrorType
+import org.jetbrains.kotlin.ir.types.IrSimpleType
+import org.jetbrains.kotlin.ir.types.IrStarProjection
 import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.IrTypeArgument
+import org.jetbrains.kotlin.ir.types.IrTypeProjection
+import org.jetbrains.kotlin.ir.types.SimpleTypeNullability
 import org.jetbrains.kotlin.ir.types.isNullableAny
 import org.jetbrains.kotlin.ir.types.isUnit
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.ir.util.getPackageFragment
 import org.jetbrains.kotlin.ir.util.nonDispatchParameters
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
-import org.jetbrains.kotlin.ir.util.render
 import org.jetbrains.kotlin.ir.util.resolveFakeOverride
 import org.jetbrains.kotlin.ir.util.superTypes
+import org.jetbrains.kotlin.types.Variance
 import org.jetbrains.kotlin.util.OperatorNameConventions
 import kotlin.math.abs
 
 private const val RESERVED_MEMBER_NAME_SUFFIX = "_k"
 
+private fun IrType.asSignatureString(): String =
+    when (this) {
+        is IrErrorType -> {
+            "\$ErrorType\$"
+        }
+
+        is IrDynamicType -> {
+            "dynamic"
+        }
+
+        is IrSimpleType -> {
+            buildString {
+                append(classifier.asSignatureString())
+                when (nullability) {
+                    SimpleTypeNullability.MARKED_NULLABLE -> {
+                        append("?")
+                    }
+
+                    SimpleTypeNullability.NOT_SPECIFIED -> {
+                        Unit
+                    }
+
+                    SimpleTypeNullability.DEFINITELY_NOT_NULL -> {
+                        if (classifier is IrTypeParameterSymbol) append(" & Any")
+                    }
+                }
+                if (arguments.isNotEmpty()) {
+                    arguments.joinTo(this, separator = ",", prefix = "<", postfix = ">") { it.asSignatureString() }
+                }
+            }
+        }
+    }
+
+private fun IrTypeArgument.asSignatureString(): String =
+    when (this) {
+        is IrStarProjection -> "*"
+        is IrTypeProjection -> variance.label + (if (variance != Variance.INVARIANT) " " else "") + type.asSignatureString()
+    }
+
+private fun IrClassifierSymbol.asSignatureString(): String =
+    when (this) {
+        is IrTypeParameterSymbol -> owner.name.asString()
+        is IrScriptSymbol -> "<script>"
+        is IrClassSymbol -> owner.fqNameWhenAvailable?.asString() ?: owner.name.asString()
+    }
+
 private fun List<IrType>.joinTypes(): String {
     if (isEmpty()) return ""
-    return joinToString("$", "$") { it.render() }
+    return joinToString("$", "$") { it.asSignatureString() }
 }
 
 fun IrDeclarationWithName.nameIfPropertyAccessor(): String? {
@@ -68,10 +125,7 @@ fun calculateLuaFunctionSignature(declaration: IrFunction): String {
             nameBuilder.append("_\$m_").append(containingModule.name.asString())
         }
     }
-    if ((
-            declaration.visibility == DescriptorVisibilities.PRIVATE ||
-                declaration.visibility == DescriptorVisibilities.PRIVATE_TO_THIS
-        ) &&
+    if ((declaration.visibility == DescriptorVisibilities.PRIVATE || declaration.visibility == DescriptorVisibilities.PRIVATE_TO_THIS) &&
         declaration.parentClassOrNull != null
     ) {
         val ownerClass = declaration.parentClassOrNull!!
@@ -93,7 +147,7 @@ fun calculateLuaFunctionSignature(declaration: IrFunction): String {
             IrParameterKind.Context -> nameBuilder.append("_c$")
             IrParameterKind.Regular -> nameBuilder.append("_")
         }
-        nameBuilder.append(parameter.type.render())
+        nameBuilder.append(parameter.type.asSignatureString())
         nameBuilder.append(parameter.type.superTypes().joinTypes())
     }
 
@@ -132,8 +186,8 @@ fun luaFunctionSignature(declaration: IrFunction): String {
     }
     val targetDeclaration = (declaration as? IrSimpleFunction)?.resolveFakeOverride() ?: declaration
     if (targetDeclaration is IrSimpleFunction) {
-        if (targetDeclaration.origin == IrDeclarationOrigin.BRIDGE && targetDeclaration.overriddenSymbols.size == 1) {
-            return luaFunctionSignature(targetDeclaration.overriddenSymbols.single().owner)
+        if (targetDeclaration.origin == IrDeclarationOrigin.BRIDGE && targetDeclaration.overriddenSymbols.isNotEmpty()) {
+            return luaFunctionSignature(targetDeclaration.overriddenSymbols.first().owner)
         }
         if (targetDeclaration.isMethodOfAny() || targetDeclaration.isComparableCompareTo()) {
             return "${targetDeclaration.name.asString()}_k"
@@ -145,7 +199,7 @@ fun luaFunctionSignature(declaration: IrFunction): String {
 fun calculateLuaConstructorSignature(constructor: IrConstructor): String {
     val nameBuilder = StringBuilder("_ctor")
     for (parameter in constructor.parameters) {
-        nameBuilder.append("_").append(parameter.type.render())
+        nameBuilder.append("_").append(parameter.type.asSignatureString())
     }
     val hash = abs(nameBuilder.toString().hashCode()).toString(Character.MAX_RADIX)
     return "_ctor_$hash"

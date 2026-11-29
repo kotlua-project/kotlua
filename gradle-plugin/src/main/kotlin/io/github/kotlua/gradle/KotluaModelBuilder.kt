@@ -8,7 +8,9 @@ import io.github.kotlua.gradle.model.impl.DefaultKotluaSourceSet
 import org.gradle.api.Project
 import org.gradle.api.file.SourceDirectorySet
 import org.gradle.api.plugins.JavaPluginExtension
+import org.gradle.api.tasks.SourceSet
 import org.gradle.tooling.provider.model.ToolingModelBuilder
+import java.io.File
 
 class KotluaModelBuilder : ToolingModelBuilder {
 
@@ -25,14 +27,6 @@ class KotluaModelBuilder : ToolingModelBuilder {
 
         val compileTask = project.tasks.withType(Kotlin2LuaCompile::class.java).findByName("kotlinLuaCompile")
             ?: return emptyModel()
-
-        val klibs = runCatching {
-            val config = project.configurations.findByName(luaMain.implementationConfigurationName)
-                ?: project.configurations.findByName("compileClasspath")
-            config?.incoming?.artifacts?.artifactFiles?.files
-                ?.filter { it.extension == "klib" || it.isDirectory }
-                ?.toSet() ?: emptySet()
-        }.getOrElse { emptySet() }
 
         val compilerOptions = compileTask.compilerOptions
         val userArgs = compilerOptions.freeCompilerArgs.getOrElse(emptyList())
@@ -83,18 +77,28 @@ class KotluaModelBuilder : ToolingModelBuilder {
                     sourceSetName = luaMain.name,
                     outputDir = destinationDir,
                     compilerArguments = userArgs,
-                    compileClasspath = klibs
+                    compileClasspath = project.resolveKLibs(luaMain),
                 ),
                 commonSourceSetModel.name to DefaultKotluaCompilation(
                     name = "main",
                     sourceSetName = commonSourceSetModel.name,
                     outputDir = project.layout.buildDirectory.dir("classes/kotlin/commonMain").get().asFile,
                     compilerArguments = userArgs,
-                    compileClasspath = emptySet(),
+                    compileClasspath = commonMain?.let { project.resolveKLibs(it) } ?: emptySet(),
                 ),
             )
         )
     }
+
+    private fun Project.resolveKLibs(sourceSet: SourceSet): Set<File> {
+        val config = configurations.findByName(sourceSet.compileClasspathConfigurationName)
+            ?: configurations.findByName("compileClasspath")
+
+        return config?.incoming?.artifacts?.artifactFiles?.files
+            ?.filter { it.extension == "klib" || it.isDirectory }
+            ?.toSet() ?: emptySet()
+    }
+
 
     private fun emptyModel(): KotluaGradleModel {
         return DefaultKotluaGradleModel(

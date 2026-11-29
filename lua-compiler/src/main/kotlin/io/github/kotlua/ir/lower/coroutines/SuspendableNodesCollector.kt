@@ -17,6 +17,8 @@ package io.github.kotlua.ir.lower.coroutines
 
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.IrStatement
+import org.jetbrains.kotlin.ir.declarations.IrClass
+import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.declarations.IrVariable
@@ -52,6 +54,10 @@ open class SuspendableNodesCollector(
     }
 
     private fun isSuspendableNode(node: IrElement) = node in suspendableNodes
+
+    override fun visitFunction(declaration: IrFunction) = Unit
+
+    override fun visitClass(declaration: IrClass) = Unit
 
     override fun visitElement(element: IrElement) {
         val current = hasSuspendableChildren
@@ -96,13 +102,14 @@ fun collectSuspendableNodes(function: IrBlock): MutableSet<IrElement> {
 
 class LiveLocalsTransformer(
     private val localMap: Map<IrValueSymbol, IrFieldSymbol>,
+    private val ownDispatchReceivers: Set<IrValueSymbol>,
     private val receiver: () -> IrExpression,
     private val unitType: IrType,
 ) : IrElementTransformerVoid() {
     override fun visitGetValue(expression: IrGetValue): IrExpression {
         val field =
             localMap[expression.symbol]
-                ?: return if ((expression.symbol.owner as? IrValueParameter)?.kind == IrParameterKind.DispatchReceiver) {
+                ?: return if (expression.symbol in ownDispatchReceivers) {
                     receiver()
                 } else {
                     expression

@@ -573,10 +573,19 @@ class LuaSuspendFunctionsLowering(
             }
         }
 
+        val ownDispatchReceivers =
+            buildSet {
+                add(thisReceiver)
+                if (isSuspendLambda) {
+                    simplifiedFunction.dispatchReceiverParameter?.symbol?.let(::add)
+                }
+            }
+
         stateMachineFunction.body!!.patchDeclarationParents(stateMachineFunction)
         stateMachineFunction.transform(
             LiveLocalsTransformer(
                 localToPropertyMap,
+                ownDispatchReceivers,
                 { IrGetValueImpl(UNDEFINED_OFFSET, UNDEFINED_OFFSET, thisReceiver.owner.type, thisReceiver) },
                 unit,
             ),

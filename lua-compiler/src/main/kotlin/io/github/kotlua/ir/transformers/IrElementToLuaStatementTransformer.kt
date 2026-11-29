@@ -360,7 +360,12 @@ class IrElementToLuaStatementTransformer : BaseIrElementToLuaNodeTransformer<Lua
         data: LuaGenerationContext,
     ): LuaStatement =
         when (expression.operator) {
-            IrTypeOperator.IMPLICIT_COERCION_TO_UNIT -> expression.argument.accept(this, data)
+            IrTypeOperator.IMPLICIT_COERCION_TO_UNIT,
+            IrTypeOperator.REINTERPRET_CAST,
+            IrTypeOperator.IMPLICIT_CAST,
+            IrTypeOperator.IMPLICIT_DYNAMIC_CAST,
+            -> expression.argument.accept(this, data)
+
             else -> super.visitTypeOperator(expression, data)
         }
 

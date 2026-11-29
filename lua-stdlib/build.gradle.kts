@@ -51,6 +51,7 @@ kotlua {
         moduleName = "kotlin-stdlib-lua"
         freeCompilerArgs.addAll(
             listOf(
+                "-Xmulti-platform",
                 "-Xallow-kotlin-package",
                 "-Xstdlib-compilation",
                 "-Xreturn-value-checker=full",
