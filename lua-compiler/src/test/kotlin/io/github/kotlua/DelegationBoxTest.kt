@@ -15,7 +15,6 @@
  */
 package io.github.kotlua
 
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 
 class DelegationBoxTest : AbstractKotluaTest() {
@@ -78,7 +77,6 @@ class DelegationBoxTest : AbstractKotluaTest() {
     }
 
     @Test
-    @Disabled("TODO: Classes, property delegation (getValue/setValue) & kotlin.reflect.KProperty")
     fun `property delegation using getValue and setValue`() {
         assertBoxOk(
             """

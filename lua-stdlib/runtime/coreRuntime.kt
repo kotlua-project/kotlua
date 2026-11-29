@@ -329,9 +329,15 @@ internal fun bitUshr(
 internal fun defineClass(
     superClass: dynamic,
     interfaces: dynamic,
+    simpleName: String? = null,
+    qualifiedName: String? = null,
+    flags: Int = 0,
 ): dynamic {
     val cls: dynamic = luaEmptyTable()
     cls.__index = cls
+    cls.__simpleName = simpleName
+    cls.__qualifiedName = qualifiedName
+    cls.__flags = flags
     val types: dynamic = luaEmptyTable()
     types[cls] = true
     if (luaNeq(superClass, null)) {
@@ -352,7 +358,7 @@ internal fun defineClass(
                     types[k] = v
                 end
                 for k, v in pairs(iface) do
-                    if k ~= '__index' and k ~= '__types' and k ~= '__super' then
+                    if k ~= '__index' and k ~= '__types' and k ~= '__super' and k ~= '__simpleName' and k ~= '__qualifiedName' and k ~= '__flags' and k ~= '__kclass' and k ~= '__getInstance' then
                         if cls[k] == nil and (superClass == nil or superClass[k] == nil) then
                             cls[k] = v
                         end

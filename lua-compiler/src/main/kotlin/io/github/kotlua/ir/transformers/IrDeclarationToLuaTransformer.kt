@@ -17,6 +17,7 @@ package io.github.kotlua.ir.transformers
 
 import io.github.kotlua.ast.LuaStatement
 import io.github.kotlua.ir.lower.LuaCodeOutliningLowering
+import io.github.kotlua.ir.lower.lazyInitFunction
 import io.github.kotlua.ir.utils.LuaGenerationContext
 import io.github.kotlua.name.LuaStandardClassIds
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -74,12 +75,16 @@ class IrDeclarationToLuaTransformer : BaseIrElementToLuaNodeTransformer<LuaState
 
         val fieldRef = data.getRefForStaticDeclaration(declaration)
         declaration.initializer?.let { irInitializer ->
-            val initializer = irInitializer.accept(IrElementToLuaExpressionTransformer(), data)
-            data.staticContext.initializerBlock +=
-                LuaStatement.Assignment(
-                    targets = listOf(fieldRef),
-                    values = listOf(initializer),
-                )
+            val translated = irInitializer.accept(IrElementToLuaExpressionTransformer(), data)
+            if (declaration.lazyInitFunction != null) {
+                data.staticContext.initializerBlock += translated as LuaStatement
+            } else {
+                data.staticContext.initializerBlock +=
+                    LuaStatement.Assignment(
+                        targets = listOf(fieldRef),
+                        values = listOf(translated),
+                    )
+            }
         }
         return LuaStatement.Empty
     }

@@ -15,12 +15,10 @@
  */
 package io.github.kotlua
 
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 
 class ClassReferenceReflectBoxTest : AbstractKotluaTest() {
     @Test
-    @Disabled
     fun `class literal passed as function argument and compared for equality`() {
         assertBoxOk(
             """
@@ -54,7 +52,6 @@ class ClassReferenceReflectBoxTest : AbstractKotluaTest() {
     }
 
     @Test
-    @Disabled
     fun `bound class reference returns runtime class of polymorphic instance`() {
         assertBoxOk(
             """
@@ -81,7 +78,6 @@ class ClassReferenceReflectBoxTest : AbstractKotluaTest() {
     }
 
     @Test
-    @Disabled
     fun `KClass simpleName and qualifiedName for classes objects and interfaces`() {
         assertBoxOk(
             """
@@ -122,7 +118,6 @@ class ClassReferenceReflectBoxTest : AbstractKotluaTest() {
     }
 
     @Test
-    @Disabled
     fun `KClass isInstance checks class hierarchy interfaces and null`() {
         assertBoxOk(
             """
@@ -155,7 +150,6 @@ class ClassReferenceReflectBoxTest : AbstractKotluaTest() {
     }
 
     @Test
-    @Disabled
     fun `reified type parameter class reference`() {
         assertBoxOk(
             """
@@ -191,7 +185,6 @@ class ClassReferenceReflectBoxTest : AbstractKotluaTest() {
     }
 
     @Test
-    @Disabled
     fun `class references for built-in types and primitives`() {
         assertBoxOk(
             """
@@ -217,7 +210,6 @@ class ClassReferenceReflectBoxTest : AbstractKotluaTest() {
     }
 
     @Test
-    @Disabled
     fun `bound class reference evaluates receiver expression once and works as map key`() {
         assertBoxOk(
             """
@@ -247,7 +239,6 @@ class ClassReferenceReflectBoxTest : AbstractKotluaTest() {
     }
 
     @Test
-    @Disabled
     fun `anonymous object class reference`() {
         assertBoxOk(
             """

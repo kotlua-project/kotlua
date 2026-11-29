@@ -19,6 +19,7 @@ import io.github.kotlua.name.LuaStandardClassIds
 import org.jetbrains.kotlin.backend.common.ir.BackendKlibSymbols
 import org.jetbrains.kotlin.builtins.PrimitiveType
 import org.jetbrains.kotlin.ir.IrBuiltIns
+import org.jetbrains.kotlin.ir.backend.js.ReflectionSymbols
 import org.jetbrains.kotlin.ir.classSymbol
 import org.jetbrains.kotlin.ir.declarations.StageController
 import org.jetbrains.kotlin.ir.expressions.IrCall
@@ -253,6 +254,27 @@ class BackendLuaSymbols(
     val luaLongShiftRightUnsigned: IrSimpleFunctionSymbol by LuaCallableIds.longShiftRightUnsigned.functionSymbol()
     val luaLongRangeToLong: IrSimpleFunctionSymbol by LuaCallableIds.longRangeToLong.functionSymbol()
 
+    internal inner class LuaReflectionSymbols : ReflectionSymbols {
+        override val createKType: IrSimpleFunctionSymbol by LuaReflectionCallableIds.createKType.functionSymbol()
+        override val createDynamicKType: IrSimpleFunctionSymbol by LuaReflectionCallableIds.createDynamicKType.functionSymbol()
+        override val createKTypeParameter: IrSimpleFunctionSymbol by LuaReflectionCallableIds.createKTypeParameter.functionSymbol()
+        override val getStarKTypeProjection: IrSimpleFunctionSymbol by LuaReflectionCallableIds.getStarKTypeProjection.functionSymbol()
+        override val createCovariantKTypeProjection: IrSimpleFunctionSymbol
+            by LuaReflectionCallableIds.createCovariantKTypeProjection.functionSymbol()
+        override val createInvariantKTypeProjection: IrSimpleFunctionSymbol
+            by LuaReflectionCallableIds.createInvariantKTypeProjection.functionSymbol()
+        override val createContravariantKTypeProjection: IrSimpleFunctionSymbol
+            by LuaReflectionCallableIds.createContravariantKTypeProjection.functionSymbol()
+        override val getKClass: IrSimpleFunctionSymbol by LuaReflectionCallableIds.getKClass.functionSymbol()
+        override val getKClassFromExpression: IrSimpleFunctionSymbol by LuaReflectionCallableIds.getKClassFromExpression.functionSymbol()
+        override val kTypeClass: IrClassSymbol = StandardClassIds.KType.classSymbol()
+    }
+
+    val reflectionSymbols: ReflectionSymbols = LuaReflectionSymbols()
+    val primitiveClassesObject: IrClassSymbol = LuaClassIds.PrimitiveClasses.classSymbol()
+
+    val getPropertyCallableRef: IrSimpleFunctionSymbol by LuaReflectionCallableIds.getPropertyCallableRef.functionSymbol()
+
     override val luaCode: IrSimpleFunctionSymbol by LuaStandardClassIds.Callables.LuaCode.functionSymbol()
 
     override fun isSideEffectFree(call: IrCall): Boolean =
@@ -278,6 +300,23 @@ private object LuaClassIds {
     val Continuation = ClassId(StandardClassIds.BASE_COROUTINES_PACKAGE, Name.identifier("Continuation"))
     val CharSequence = ClassId(StandardClassIds.BASE_KOTLIN_PACKAGE, Name.identifier("CharSequence"))
     val CoroutineImpl = ClassId(StandardClassIds.BASE_COROUTINES_PACKAGE, Name.identifier("CoroutineImpl"))
+    val PrimitiveClasses = ClassId(LuaStandardClassIds.BASE_REFLECT_LUA_INTERNAL_PACKAGE, Name.identifier("PrimitiveClasses"))
+}
+
+private object LuaReflectionCallableIds {
+    private val String.callableId get() = CallableId(LuaStandardClassIds.BASE_REFLECT_LUA_INTERNAL_PACKAGE, Name.identifier(this))
+
+    val createKType = "createKType".callableId
+    val createDynamicKType = "createDynamicKType".callableId
+    val createKTypeParameter = "createKTypeParameter".callableId
+    val getStarKTypeProjection = "getStarKTypeProjection".callableId
+    val createCovariantKTypeProjection = "createCovariantKTypeProjection".callableId
+    val createInvariantKTypeProjection = "createInvariantKTypeProjection".callableId
+    val createContravariantKTypeProjection = "createContravariantKTypeProjection".callableId
+    val getKClass = "getKClass".callableId
+    val getKClassFromExpression = "getKClassFromExpression".callableId
+
+    val getPropertyCallableRef = "getPropertyCallableRef".callableId
 }
 
 private object CallableIds {

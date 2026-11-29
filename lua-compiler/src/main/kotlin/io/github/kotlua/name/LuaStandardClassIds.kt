@@ -19,11 +19,16 @@ import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.name.StandardClassIds.BASE_KOTLIN_PACKAGE
 
 object LuaStandardClassIds {
     val BASE_LUA_PACKAGE = BASE_KOTLIN_PACKAGE.child(Name.identifier("lua"))
     val BASE_LUA_INTERNAL_PACKAGE = BASE_LUA_PACKAGE.child(Name.identifier("internal"))
+    val BASE_REFLECT_LUA_INTERNAL_PACKAGE =
+        StandardClassIds.BASE_REFLECT_PACKAGE
+            .child(Name.identifier("lua"))
+            .child(Name.identifier("internal"))
 
     object Annotations {
         @JvmField

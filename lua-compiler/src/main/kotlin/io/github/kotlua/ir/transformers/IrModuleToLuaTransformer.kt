@@ -20,6 +20,7 @@ import io.github.kotlua.LuaToStringGenerator
 import io.github.kotlua.ast.LuaBlock
 import io.github.kotlua.ast.LuaExpression
 import io.github.kotlua.ast.LuaField
+import io.github.kotlua.ast.LuaLValue
 import io.github.kotlua.ast.LuaName
 import io.github.kotlua.ast.LuaStatement
 import io.github.kotlua.cli.pipeline.LuaCompiledResult
@@ -29,13 +30,18 @@ import io.github.kotlua.ir.lower.mainFunctionWrapper
 import io.github.kotlua.ir.utils.*
 import io.github.kotlua.name.LuaStandardClassIds
 import org.jetbrains.kotlin.backend.common.compilationException
+import org.jetbrains.kotlin.descriptors.ClassKind
+import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.expressions.IrConst
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.types.IrSimpleType
+import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.ir.util.getAnnotation
+import org.jetbrains.kotlin.ir.util.isAnonymousObject
 import org.jetbrains.kotlin.ir.util.isEffectivelyExternal
 import org.jetbrains.kotlin.ir.util.isInterface
+import org.jetbrains.kotlin.ir.util.isLocal
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.utils.DFS
 
@@ -154,52 +160,97 @@ class IrModuleToLuaTransformer(
         val defineClassRef = genContext.getRefForStaticDeclaration(backendContext.symbols.luaDefineClass.owner)
 
         return sortedClasses.flatMap { klass ->
-            val superClasses =
-                klass.superTypes.mapNotNull { superType ->
-                    ((superType as? IrSimpleType)?.classifier as? IrClassSymbol)?.owner
-                }
-            val superClass =
-                superClasses.firstOrNull {
-                    !it.isInterface && !isIgnoredClass(it, backendContext) && it.symbol != backendContext.irBuiltIns.anyClass
-                }
-            val interfaces =
-                superClasses.filter {
-                    it.isInterface && !isIgnoredClass(it, backendContext)
-                }
+            transformIrClassToLuaStatements(
+                declTransformer = declTransformer,
+                defineClassRef = defineClassRef,
+                genContext = genContext,
+                klass = klass,
+            )
+        }
+    }
 
-            val superExpr = superClass?.let { genContext.getRefForStaticDeclaration(it) } ?: LuaExpression.NilLiteral
-            val interfacesExpr =
-                if (interfaces.isEmpty()) {
-                    LuaExpression.NilLiteral
-                } else {
-                    LuaExpression.TableConstructor(
-                        interfaces.map { LuaField.Positional(genContext.getRefForStaticDeclaration(it)) },
-                    )
-                }
+    private fun transformIrClassToLuaStatements(
+        declTransformer: IrDeclarationToLuaTransformer,
+        defineClassRef: LuaLValue,
+        genContext: LuaGenerationContext,
+        klass: IrClass,
+    ): List<LuaStatement> {
+        val superClasses =
+            klass.superTypes.mapNotNull { superType ->
+                ((superType as? IrSimpleType)?.classifier as? IrClassSymbol)?.owner
+            }
+        val superClass =
+            superClasses.firstOrNull {
+                !it.isInterface && !isIgnoredClass(it, backendContext) && it.symbol != backendContext.irBuiltIns.anyClass
+            }
+        val interfaces =
+            superClasses.filter {
+                it.isInterface && !isIgnoredClass(it, backendContext)
+            }
 
-            val classDef =
-                LuaStatement.Assignment(
-                    targets = listOf(genContext.getRefForStaticDeclaration(klass)),
-                    values =
-                        listOf(
-                            LuaExpression.FunctionCall(
-                                target = defineClassRef,
-                                args = listOf(superExpr, interfacesExpr),
-                            ),
-                        ),
+        val superExpr = superClass?.let { genContext.getRefForStaticDeclaration(it) } ?: LuaExpression.NilLiteral
+        val interfacesExpr =
+            if (interfaces.isEmpty()) {
+                LuaExpression.NilLiteral
+            } else {
+                LuaExpression.TableConstructor(
+                    interfaces.map { LuaField.Positional(genContext.getRefForStaticDeclaration(it)) },
                 )
+            }
 
-            val memberStatements =
-                klass.declarations.mapNotNull { member ->
+        val simpleNameExpr =
+            if (klass.isAnonymousObject) {
+                LuaExpression.NilLiteral
+            } else {
+                LuaExpression.StringLiteral(klass.name.asString())
+            }
+        val qualifiedNameExpr =
+            if (klass.isAnonymousObject || klass.isLocal) {
+                LuaExpression.NilLiteral
+            } else {
+                klass.fqNameWhenAvailable?.asString()?.let { LuaExpression.StringLiteral(it) }
+                    ?: LuaExpression.NilLiteral
+            }
+
+        var flags = 0
+        if (klass.modality == Modality.FINAL) flags = flags or 1
+        if (klass.modality == Modality.OPEN) flags = flags or 2
+        if (klass.modality == Modality.ABSTRACT || klass.modality == Modality.SEALED) flags = flags or 4
+        if (klass.modality == Modality.SEALED) flags = flags or 8
+        if (klass.isData) flags = flags or 16
+        if (klass.isInner) flags = flags or 32
+        if (klass.isCompanion) flags = flags or 64
+        if (klass.isFun) flags = flags or 128
+        if (klass.isValue) flags = flags or 256
+        if (klass.kind == ClassKind.OBJECT) flags = flags or 512
+
+        val classDef =
+            LuaStatement.Assignment(
+                targets = listOf(genContext.getRefForStaticDeclaration(klass)),
+                values =
+                    listOf(
+                        LuaExpression.FunctionCall(
+                            target = defineClassRef,
+                            args = listOf(superExpr, interfacesExpr, simpleNameExpr, qualifiedNameExpr, LuaExpression.IntLiteral(flags)),
+                        ),
+                    ),
+            )
+
+        return buildList {
+            add(classDef)
+
+            klass.declarations.forEach { member ->
+                val memberDef =
                     when (member) {
                         is IrSimpleFunction -> member.accept(declTransformer, genContext)
                         is IrConstructor -> member.accept(declTransformer, genContext)
                         is IrField if member.isStatic -> member.accept(declTransformer, genContext)
                         else -> null
                     }
+                if (memberDef != null) {
+                    add(memberDef)
                 }
-
-            listOf(classDef) + memberStatements
+            }
         }
     }
 

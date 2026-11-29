@@ -26,7 +26,9 @@ import io.github.kotlua.ir.lower.EnumUsageLowering
 import io.github.kotlua.ir.lower.LuaBlockDecomposerLowering
 import io.github.kotlua.ir.lower.LuaBridgeLowering
 import io.github.kotlua.ir.lower.LuaCallableReferenceLowering
+import io.github.kotlua.ir.lower.LuaClassReferenceLowering
 import io.github.kotlua.ir.lower.LuaCodeOutliningLowering
+import io.github.kotlua.ir.lower.LuaLazyPropertyInitLowering
 import io.github.kotlua.ir.lower.LuaLoopLowering
 import io.github.kotlua.ir.lower.LuaMultiReturnLowering
 import io.github.kotlua.ir.lower.LuaReturnableBlockLowering
@@ -154,6 +156,8 @@ val luaLowerings: List<NamedCompilerPhase<LuaIrBackendContext, IrModuleFragment,
         ::EnumWhenLowering,
         ::EnumUsageLowering,
         ::EnumClassRemoveEntriesLowering,
+        ::LuaClassReferenceLowering,
+        ::LuaLazyPropertyInitLowering,
         ::LocalDelegatedPropertiesLowering,
         ::LuaSuspendFunctionsLowering,
         ::AddContinuationToNonLocalSuspendFunctionsLowering,
