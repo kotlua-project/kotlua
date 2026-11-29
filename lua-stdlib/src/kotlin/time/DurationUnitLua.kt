@@ -1,11 +1,6 @@
-@file:OptIn(LuaIntrinsic::class, ExperimentalTime::class)
+@file:OptIn(ExperimentalTime::class)
 
 package kotlin.time
-
-import kotlin.lua.LuaIntrinsic
-import kotlin.lua.LuaMath
-import kotlin.lua.luaDiv
-import kotlin.lua.luaMult
 
 @SinceKotlin("1.6")
 @WasExperimental(ExperimentalTime::class)
@@ -20,6 +15,17 @@ public actual enum class DurationUnit(
     HOURS(3_600_000_000_000.0),
     DAYS(86_400_000_000_000.0),
 }
+
+private fun DurationUnit.toNanosLong(): Long =
+    when (this) {
+        DurationUnit.NANOSECONDS -> 1L
+        DurationUnit.MICROSECONDS -> 1_000L
+        DurationUnit.MILLISECONDS -> 1_000_000L
+        DurationUnit.SECONDS -> 1_000_000_000L
+        DurationUnit.MINUTES -> 60_000_000_000L
+        DurationUnit.HOURS -> 3_600_000_000_000L
+        DurationUnit.DAYS -> 86_400_000_000_000L
+    }
 
 @SinceKotlin("1.3")
 internal actual fun convertDurationUnit(
@@ -45,12 +51,11 @@ internal actual fun convertDurationUnitOverflow(
     if (sourceUnit <= targetUnit) {
         return convertDurationUnit(value, sourceUnit, targetUnit)
     }
-    val factor = sourceUnit.nanosScale / targetUnit.nanosScale
-    val maxBeforeOverflow = LuaMath.floor(luaDiv(Long.MAX_VALUE.toDouble(), factor)).toDouble()
-    val vDouble = value.toDouble()
-    if (vDouble > maxBeforeOverflow) return Long.MAX_VALUE
-    if (vDouble < -maxBeforeOverflow) return Long.MIN_VALUE
-    return luaMult(value, factor).unsafeCast<Long>()
+    val factor = sourceUnit.toNanosLong() / targetUnit.toNanosLong()
+    val maxBeforeOverflow = Long.MAX_VALUE / factor
+    if (value > maxBeforeOverflow) return Long.MAX_VALUE
+    if (value < -maxBeforeOverflow) return Long.MIN_VALUE
+    return value * factor
 }
 
 @SinceKotlin("1.5")
@@ -61,12 +66,10 @@ internal actual fun convertDurationUnit(
 ): Long {
     if (sourceUnit == targetUnit) return value
     return if (sourceUnit > targetUnit) {
-        val factor = sourceUnit.nanosScale / targetUnit.nanosScale
-        luaMult(value, factor).unsafeCast<Long>()
+        val factor = sourceUnit.toNanosLong() / targetUnit.toNanosLong()
+        value * factor
     } else {
-        val factor = targetUnit.nanosScale / sourceUnit.nanosScale
-        val q = luaDiv(value, factor)
-        val truncated = if (value >= 0L) LuaMath.floor(q) else LuaMath.ceil(q)
-        truncated.toLong()
+        val factor = targetUnit.toNanosLong() / sourceUnit.toNanosLong()
+        value / factor
     }
 }
