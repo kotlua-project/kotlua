@@ -15,4 +15,22 @@
  */
 package kotlin.lua
 
+/**
+ * Embeds raw Lua code directly at the call site.
+ *
+ * [code] must be a compile-time constant string literal; it is parsed into Lua AST
+ * during compilation (so syntax errors in [code] are reported at compile time).
+ *
+ * Can be used either as a statement or as an expression returning `dynamic`.
+ * Identifiers matching in-scope Kotlin variables or parameters are bound to their
+ * generated Lua names.
+ *
+ * ```kotlin
+ * fun addAndLog(a: Int, b: Int): Int {
+ *     val sum: Int = lua("a + b")
+ *     lua("print('sum =', sum)")
+ *     return sum
+ * }
+ * ```
+ */
 external fun lua(code: String): dynamic
