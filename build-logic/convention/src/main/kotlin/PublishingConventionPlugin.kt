@@ -18,6 +18,7 @@ import io.github.kotlua.KotluaPublishingExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalogsExtension
+import org.gradle.api.publish.PublishingExtension
 import org.gradle.kotlin.dsl.apply
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.create
@@ -94,6 +95,15 @@ abstract class PublishingConventionPlugin : Plugin<Project> {
             if (hasSigningKey || !isSnapshot) {
                 extensions.configure<SigningExtension> {
                     isRequired = !isSnapshot
+                }
+            }
+
+            extensions.configure<PublishingExtension> {
+                repositories {
+                    maven {
+                        name = "bootstrap"
+                        url = uri(isolated.rootProject.projectDirectory.dir(".gradle/bootstrap-repo"))
+                    }
                 }
             }
         }

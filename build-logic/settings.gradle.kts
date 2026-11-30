@@ -26,6 +26,9 @@ dependencyResolutionManagement {
             from(files("../gradle/libs.versions.toml"))
         }
     }
+    repositories {
+        mavenCentral()
+    }
 }
 
 rootProject.name = "build-logic"

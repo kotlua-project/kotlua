@@ -22,8 +22,8 @@ import io.github.kotlua.publishKotluaKlib
 
 plugins {
     base
-    alias(libs.plugins.kotlua.gradlePlugin)
     alias(libs.plugins.kotlua.publishing)
+    alias(libs.plugins.kotlua.gradlePlugin)
 }
 
 val commonSourcesConfig = configurations.create("commonSourcesConfig") {

@@ -18,6 +18,7 @@ import io.github.kotlua.util.GenerateKotluaBuildConfigTask
 
 plugins {
     `kotlin-dsl`
+    alias(libs.plugins.kotlua.spotless)
     alias(libs.plugins.kotlua.publishing)
 }
 
@@ -27,8 +28,8 @@ kotlin {
 
 dependencies {
     api(libs.kotlin.gradle.plugin)
-    implementation("$group:kotlua-compiler-api:2.4.21-0.1.0")
-    implementation("$group:kotlua-tooling-model:2.4.21-0.1.0")
+    implementation(projects.luaCompilerApi)
+    implementation(projects.tooling.model)
     compileOnly(libs.kotlin.compiler.embeddable)
 }
 

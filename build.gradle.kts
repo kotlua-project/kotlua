@@ -23,22 +23,31 @@ plugins {
 val publishAllToMavenLocal = tasks.register("publishAllToMavenLocal") {
     group = "publishing"
     description = "Publishes all Kotlua artifacts and Gradle plugin to mavenLocal"
-    dependsOn(gradle.includedBuild("gradle-plugin").task(":publishToMavenLocal"))
 }
 
 val publishAllToMavenCentral = tasks.register("publishAllToMavenCentral") {
     group = "publishing"
     description = "Publishes all Kotlua artifacts and Gradle plugin to Maven Central"
-    dependsOn(gradle.includedBuild("gradle-plugin").task(":publishToMavenCentral"))
+}
+
+val publishBootstrap = tasks.register("publishBootstrap") {
+    group = "publishing"
+    description = "Publishes the Kotlua Gradle plugin and compiler toolchain to the local bootstrap repository"
 }
 
 subprojects {
+    val subproject = this
     plugins.withId("com.vanniktech.maven.publish.base") {
         publishAllToMavenLocal.configure {
-            dependsOn(tasks.named("publishToMavenLocal"))
+            dependsOn(subproject.tasks.named("publishToMavenLocal"))
         }
         publishAllToMavenCentral.configure {
-            dependsOn(tasks.named("publishToMavenCentral"))
+            dependsOn(subproject.tasks.named("publishToMavenCentral"))
+        }
+        if (subproject.name != "lua-stdlib") {
+            publishBootstrap.configure {
+                dependsOn(subproject.tasks.named("publishAllPublicationsToBootstrapRepository"))
+            }
         }
     }
 }

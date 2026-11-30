@@ -15,12 +15,12 @@
  */
 pluginManagement {
     includeBuild("build-logic")
-    includeBuild("gradle-plugin")
-    repositories {
-        gradlePluginPortal()
-        mavenCentral()
-    }
 }
+
+plugins {
+    id("kotlua-bootstrap")
+}
+
 dependencyResolutionManagement {
     includeBuild("third_party/kotlin-stdlib-gen")
     repositories {
@@ -35,6 +35,7 @@ include(
     ":lua-compiler",
     ":lua-parser",
     ":lua-ast",
+    ":gradle-plugin",
     ":lua-stdlib",
     ":lua-stdlib:minimal",
     ":lua-compiler-api",
