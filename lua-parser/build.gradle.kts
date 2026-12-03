@@ -28,7 +28,7 @@ dependencies {
 
 publishKotluaJvmLibrary(
     artifactId = "kotlua-parser",
-    description = "Lua 5.1 parser",
+    description = "Lua 5.1-5.5 parser",
 )
 
 val antlrGeneratedPackage = "io.github.kotlua.parser.generated"

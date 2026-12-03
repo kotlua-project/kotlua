@@ -24,6 +24,7 @@ import io.github.kotlua.ast.LuaLValue
 import io.github.kotlua.ast.LuaName
 import io.github.kotlua.ast.LuaStatement
 import io.github.kotlua.ast.LuaUnaryOperator
+import io.github.kotlua.ast.LuaVarAttribute
 
 class LuaToStringGenerator private constructor(
     val textOutput: LuaTextOutput,
@@ -166,6 +167,21 @@ class LuaToStringGenerator private constructor(
                     printWithNewLine("break")
                 }
 
+                LuaStatement.Continue -> {
+                    printWithNewLine("continue")
+                }
+
+                is LuaStatement.Label -> {
+                    printToOutput("::")
+                    printToOutput(node.name.identifier)
+                    printWithNewLine("::")
+                }
+
+                is LuaStatement.Goto -> {
+                    printToOutput("goto ")
+                    printWithNewLine(node.target.identifier)
+                }
+
                 is LuaStatement.If -> {
                     printToOutput("if ")
                     printLuaExpression(node.condition)
@@ -185,15 +201,43 @@ class LuaToStringGenerator private constructor(
                 }
 
                 is LuaStatement.LocalVarDeclaration -> {
-                    printToOutput("local ")
-                    node.names.printWithSeparator {
-                        printToOutput(it.identifier)
+                    printVarDeclaration(
+                        keyword = "local",
+                        names = node.names,
+                        initializers = node.initializers,
+                        attributes = node.attributes,
+                        defaultAttribute = node.defaultAttribute,
+                    )
+                }
+
+                is LuaStatement.GlobalVarDeclaration -> {
+                    printVarDeclaration(
+                        keyword = "global",
+                        names = node.names,
+                        initializers = node.initializers,
+                        attributes = node.attributes,
+                        defaultAttribute = node.defaultAttribute,
+                    )
+                }
+
+                is LuaStatement.GlobalFunctionDeclaration -> {
+                    printToOutput("global function ")
+                    printToOutput(node.name.identifier)
+                    printToOutput('(')
+                    printLuaAnonymousFunctionParams(node.function)
+                    printWithNewLine(')')
+                    printLuaBlock(node.function.block)
+                    printWithNewLine("end")
+                }
+
+                is LuaStatement.GlobalWildcard -> {
+                    printToOutput("global ")
+                    node.attribute?.let {
+                        printToOutput('<')
+                        printToOutput(it.keyword)
+                        printToOutput("> ")
                     }
-                    if (node.initializers.isNotEmpty()) {
-                        printToOutput(" = ")
-                        node.initializers.printExpressionsWithSeparator()
-                    }
-                    newline()
+                    printWithNewLine('*')
                 }
 
                 is LuaStatement.RepeatUntil -> {
@@ -391,6 +435,7 @@ class LuaToStringGenerator private constructor(
         }
         if (node.isVararg) {
             printToOutput("...")
+            node.varargName?.let { printToOutput(it.identifier) }
         }
     }
 
@@ -503,6 +548,38 @@ class LuaToStringGenerator private constructor(
         }
     }
 
+    private fun LuaTextOutput.printVarDeclaration(
+        keyword: String,
+        names: List<LuaName>,
+        initializers: List<LuaExpression>,
+        attributes: List<LuaVarAttribute?>,
+        defaultAttribute: LuaVarAttribute?,
+    ) {
+        printToOutput(keyword)
+        whitespace()
+        defaultAttribute?.let {
+            printToOutput('<')
+            printToOutput(it.keyword)
+            printToOutput("> ")
+        }
+        for ((index, name) in names.withIndex()) {
+            printToOutput(name.identifier)
+            attributes.getOrNull(index)?.let { attr ->
+                printToOutput(" <")
+                printToOutput(attr.keyword)
+                printToOutput('>')
+            }
+            if (index != names.lastIndex) {
+                printToOutput(", ")
+            }
+        }
+        if (initializers.isNotEmpty()) {
+            printToOutput(" = ")
+            initializers.printExpressionsWithSeparator()
+        }
+        newline()
+    }
+
     private fun LuaExpression.precedence(): Int =
         when (this) {
             is LuaExpression.BinaryOp -> op.precedence
@@ -561,6 +638,8 @@ class LuaToStringGenerator private constructor(
             -> true
 
             is LuaStatement.LocalVarDeclaration -> initializers.isNotEmpty()
+
+            is LuaStatement.GlobalVarDeclaration -> initializers.isNotEmpty()
 
             else -> false
         }

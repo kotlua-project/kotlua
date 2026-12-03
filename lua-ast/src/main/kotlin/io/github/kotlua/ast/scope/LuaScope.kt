@@ -22,9 +22,13 @@ abstract class LuaScope(
     val description: String,
 ) {
     private val names: MutableMap<String, LuaName> = linkedMapOf()
+    private val labels: MutableMap<String, LuaName> = linkedMapOf()
 
     val ownNames: Map<String, LuaName>
         get() = names
+
+    val ownLabels: Map<String, LuaName>
+        get() = labels
 
     open fun declareName(identifier: String): LuaName = findOwnName(identifier) ?: doCreateName(identifier)
 
@@ -35,6 +39,10 @@ abstract class LuaScope(
     fun hasOwnName(identifier: String): Boolean = identifier in names
 
     fun hasName(identifier: String): Boolean = hasOwnName(identifier) || (parent?.hasName(identifier) == true)
+
+    open fun declareLabel(identifier: String): LuaName = labels[identifier] ?: LuaName(identifier).also { labels[identifier] = it }
+
+    fun findLabel(identifier: String): LuaName? = labels[identifier] ?: parent?.findLabel(identifier)
 
     protected open fun findOwnName(identifier: String): LuaName? = names[identifier]
 

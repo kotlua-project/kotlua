@@ -15,11 +15,11 @@
  */
 package io.github.kotlua.parser
 
-import io.github.kotlua.parser.generated.Lua51BaseVisitor
+import io.github.kotlua.parser.generated.LuaBaseVisitor
 import org.antlr.v4.kotlinruntime.ParserRuleContext
 import org.antlr.v4.kotlinruntime.tree.ParseTree
 
-internal abstract class AntlrLuaBaseVisitor<TResult> : Lua51BaseVisitor<TResult>() {
+internal abstract class AntlrLuaBaseVisitor<TResult> : LuaBaseVisitor<TResult>() {
     override fun defaultResult(): TResult {
         error("Not supported")
     }

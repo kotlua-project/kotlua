@@ -1,3 +1,18 @@
+/*
+ * Copyright 2026 The kotlua Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package io.github.kotlua.cli.compiler
 
 import java.io.Serializable
@@ -12,7 +27,6 @@ enum class LuaBitwiseMode(
     ;
 
     companion object {
-
         val acceptableArguments by lazy {
             entries.mapTo(hashSetOf(), LuaBitwiseMode::cliName)
         }
@@ -36,7 +50,6 @@ enum class LuaInteger64Mode(
     ;
 
     companion object {
-
         val acceptableArguments by lazy {
             entries.mapTo(hashSetOf(), LuaInteger64Mode::cliName)
         }
@@ -100,70 +113,76 @@ data class LuaLanguageFeatures(
     companion object {
         const val serialVersionUID: Long = 1L
 
-        val LUA_51 = LuaLanguageFeatures(
-            bitwiseMode = LuaBitwiseMode.POLYFILL,
-            integer64Mode = LuaInteger64Mode.EMULATED_DOUBLE,
-            hasFloorDivision = false,
-            hasContinue = false,
-            hasGoto = false,
-            maxLocalVars = 200,
-            maxUpvalues = 60,
-            deduplicatesNegativeZero = true,
-        )
+        val LUA_51 =
+            LuaLanguageFeatures(
+                bitwiseMode = LuaBitwiseMode.POLYFILL,
+                integer64Mode = LuaInteger64Mode.EMULATED_DOUBLE,
+                hasFloorDivision = false,
+                hasContinue = false,
+                hasGoto = false,
+                maxLocalVars = 200,
+                maxUpvalues = 60,
+                deduplicatesNegativeZero = true,
+            )
 
-        val LUA_52 = LuaLanguageFeatures(
-            bitwiseMode = LuaBitwiseMode.BIT32_LIB,
-            integer64Mode = LuaInteger64Mode.EMULATED_DOUBLE,
-            hasFloorDivision = false,
-            hasContinue = false,
-            hasGoto = true,
-            maxLocalVars = 200,
-            maxUpvalues = 255,
-            deduplicatesNegativeZero = true,
-        )
+        val LUA_52 =
+            LuaLanguageFeatures(
+                bitwiseMode = LuaBitwiseMode.BIT32_LIB,
+                integer64Mode = LuaInteger64Mode.EMULATED_DOUBLE,
+                hasFloorDivision = false,
+                hasContinue = false,
+                hasGoto = true,
+                maxLocalVars = 200,
+                maxUpvalues = 255,
+                deduplicatesNegativeZero = true,
+            )
 
-        val LUA_53 = LuaLanguageFeatures(
-            bitwiseMode = LuaBitwiseMode.NATIVE_64,
-            integer64Mode = LuaInteger64Mode.NATIVE_INT64,
-            hasFloorDivision = true,
-            hasContinue = false,
-            hasGoto = true,
-            maxLocalVars = 200,
-            maxUpvalues = 255,
-            deduplicatesNegativeZero = true,
-        )
+        val LUA_53 =
+            LuaLanguageFeatures(
+                bitwiseMode = LuaBitwiseMode.NATIVE_64,
+                integer64Mode = LuaInteger64Mode.NATIVE_INT64,
+                hasFloorDivision = true,
+                hasContinue = false,
+                hasGoto = true,
+                maxLocalVars = 200,
+                maxUpvalues = 255,
+                deduplicatesNegativeZero = true,
+            )
 
-        val LUA_54 = LuaLanguageFeatures(
-            bitwiseMode = LuaBitwiseMode.NATIVE_64,
-            integer64Mode = LuaInteger64Mode.NATIVE_INT64,
-            hasFloorDivision = true,
-            hasContinue = false,
-            hasGoto = true,
-            maxLocalVars = 200,
-            maxUpvalues = 255,
-            deduplicatesNegativeZero = true,
-        )
+        val LUA_54 =
+            LuaLanguageFeatures(
+                bitwiseMode = LuaBitwiseMode.NATIVE_64,
+                integer64Mode = LuaInteger64Mode.NATIVE_INT64,
+                hasFloorDivision = true,
+                hasContinue = false,
+                hasGoto = true,
+                maxLocalVars = 200,
+                maxUpvalues = 255,
+                deduplicatesNegativeZero = true,
+            )
 
-        val LUAJIT = LuaLanguageFeatures(
-            bitwiseMode = LuaBitwiseMode.BIT_LIB,
-            integer64Mode = LuaInteger64Mode.EMULATED_DOUBLE,
-            hasFloorDivision = false,
-            hasContinue = false,
-            hasGoto = true,
-            maxLocalVars = 200,
-            maxUpvalues = 60,
-            deduplicatesNegativeZero = false,
-        )
+        val LUAJIT =
+            LuaLanguageFeatures(
+                bitwiseMode = LuaBitwiseMode.BIT_LIB,
+                integer64Mode = LuaInteger64Mode.EMULATED_DOUBLE,
+                hasFloorDivision = false,
+                hasContinue = false,
+                hasGoto = true,
+                maxLocalVars = 200,
+                maxUpvalues = 60,
+                deduplicatesNegativeZero = false,
+            )
 
-        val LUAU = LuaLanguageFeatures(
-            bitwiseMode = LuaBitwiseMode.BIT32_LIB,
-            integer64Mode = LuaInteger64Mode.EMULATED_DOUBLE,
-            hasFloorDivision = true,
-            hasContinue = true,
-            hasGoto = false,
-            maxLocalVars = 200,
-            maxUpvalues = 200,
-            deduplicatesNegativeZero = false,
-        )
+        val LUAU =
+            LuaLanguageFeatures(
+                bitwiseMode = LuaBitwiseMode.BIT32_LIB,
+                integer64Mode = LuaInteger64Mode.EMULATED_DOUBLE,
+                hasFloorDivision = true,
+                hasContinue = true,
+                hasGoto = false,
+                maxLocalVars = 200,
+                maxUpvalues = 200,
+                deduplicatesNegativeZero = false,
+            )
     }
 }

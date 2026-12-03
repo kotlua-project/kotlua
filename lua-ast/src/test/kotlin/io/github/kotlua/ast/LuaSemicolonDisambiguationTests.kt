@@ -1,3 +1,18 @@
+/*
+ * Copyright 2026 The kotlua Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package io.github.kotlua.ast
 
 import io.github.kotlua.ast.scope.LuaFunctionScope
@@ -289,6 +304,59 @@ class LuaSemicolonDisambiguationTests {
             bar(a)
             """.trimIndent(),
             renderProgram(localDecl, regularCall),
+        )
+    }
+
+    @Test
+    fun `inserts semicolon before IIFE after initialized global declaration and omits after uninitialized or labels`() {
+        val initGlobal =
+            LuaStatement.GlobalVarDeclaration(
+                names = listOf(LuaName("g")),
+                initializers = listOf(LuaExpression.FunctionCall(LuaName("func"), emptyList())),
+            )
+        val uninitGlobal =
+            LuaStatement.GlobalVarDeclaration(
+                names = listOf(LuaName("h")),
+            )
+        val labelStmt = LuaStatement.Label(LuaName("done"))
+        val gotoStmt = LuaStatement.Goto(LuaName("done"))
+        val wildcard = LuaStatement.GlobalWildcard(LuaVarAttribute.Const)
+
+        assertEquals(
+            """
+            global g = func()
+            ;(function(b)
+                return b + 5
+            end)(3)
+            global h
+            (function(b)
+                return b + 5
+            end)(3)
+            ::done::
+            (function(b)
+                return b + 5
+            end)(3)
+            goto done
+            (function(b)
+                return b + 5
+            end)(3)
+            global <const> *
+            (function(b)
+                return b + 5
+            end)(3)
+            """.trimIndent(),
+            renderProgram(
+                initGlobal,
+                makeIife(),
+                uninitGlobal,
+                makeIife(),
+                labelStmt,
+                makeIife(),
+                gotoStmt,
+                makeIife(),
+                wildcard,
+                makeIife(),
+            ),
         )
     }
 }

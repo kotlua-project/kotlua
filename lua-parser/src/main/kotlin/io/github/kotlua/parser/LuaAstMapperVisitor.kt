@@ -16,12 +16,12 @@
 package io.github.kotlua.parser
 
 import io.github.kotlua.ast.*
-import io.github.kotlua.parser.generated.Lua51Parser
+import io.github.kotlua.parser.generated.LuaParser
 
 internal class LuaAstMapperVisitor(
     private val scopeContext: LuaScopeContext,
 ) : AntlrLuaBaseVisitor<LuaNode?>() {
-    override fun visitChunk(ctx: Lua51Parser.ChunkContext): LuaBlock =
+    override fun visitChunk(ctx: LuaParser.ChunkContext): LuaBlock =
         scopeContext.withBlock("<chunk>") { scope ->
             LuaBlock(
                 statements = mapChunkStatements(ctx),
@@ -29,7 +29,7 @@ internal class LuaAstMapperVisitor(
             )
         }
 
-    override fun visitBlock(ctx: Lua51Parser.BlockContext): LuaBlock =
+    override fun visitBlock(ctx: LuaParser.BlockContext): LuaBlock =
         scopeContext.withBlock { scope ->
             LuaBlock(
                 statements = mapChunkStatements(ctx.chunk()),
@@ -37,33 +37,45 @@ internal class LuaAstMapperVisitor(
             )
         }
 
-    private fun mapChunkStatements(ctx: Lua51Parser.ChunkContext): List<LuaStatement> =
+    private fun mapChunkStatements(ctx: LuaParser.ChunkContext): List<LuaStatement> =
         buildList {
             ctx.stat().forEach { statCtx ->
                 add(visitNode<LuaStatement>(statCtx))
             }
-            ctx.laststat()?.let { lastStatCtx ->
-                add(visitNode<LuaStatement>(lastStatCtx))
+            ctx.retstat()?.let { retStatCtx ->
+                add(visitNode<LuaStatement>(retStatCtx))
             }
         }
 
-    override fun visitAssignStat(ctx: Lua51Parser.AssignStatContext): LuaStatement =
+    override fun visitEmptyStat(ctx: LuaParser.EmptyStatContext): LuaStatement = LuaStatement.Empty
+
+    override fun visitAssignStat(ctx: LuaParser.AssignStatContext): LuaStatement =
         LuaStatement.Assignment(
             targets = visitAll<LuaLValue>(ctx.varlist().var_()),
             values = visitAll<LuaExpression>(ctx.explist().exp()),
         )
 
-    override fun visitFunctionCallStat(ctx: Lua51Parser.FunctionCallStatContext): LuaStatement = visitNode<LuaStatement>(ctx.functioncall())
+    override fun visitFunctionCallStat(ctx: LuaParser.FunctionCallStatContext): LuaStatement = visitNode<LuaStatement>(ctx.functioncall())
 
-    override fun visitDoStat(ctx: Lua51Parser.DoStatContext): LuaStatement = visitBlock(ctx.block())
+    override fun visitLabelStat(ctx: LuaParser.LabelStatContext): LuaStatement =
+        LuaStatement.Label(
+            name = scopeContext.declareLabel(ctx.label().name().text),
+        )
 
-    override fun visitWhileStat(ctx: Lua51Parser.WhileStatContext): LuaStatement {
+    override fun visitGotoStat(ctx: LuaParser.GotoStatContext): LuaStatement =
+        LuaStatement.Goto(
+            target = scopeContext.resolveLabel(ctx.name().text),
+        )
+
+    override fun visitDoStat(ctx: LuaParser.DoStatContext): LuaStatement = visitBlock(ctx.block())
+
+    override fun visitWhileStat(ctx: LuaParser.WhileStatContext): LuaStatement {
         val condition = visitNode<LuaExpression>(ctx.exp())
         val body = visitBlock(ctx.block())
         return LuaStatement.While(condition = condition, body = body)
     }
 
-    override fun visitRepeatStat(ctx: Lua51Parser.RepeatStatContext): LuaStatement =
+    override fun visitRepeatStat(ctx: LuaParser.RepeatStatContext): LuaStatement =
         scopeContext.withBlock("<repeat>") { scope ->
             val body =
                 LuaBlock(
@@ -74,7 +86,9 @@ internal class LuaAstMapperVisitor(
             LuaStatement.RepeatUntil(body = body, condition = condition)
         }
 
-    override fun visitIfStat(ctx: Lua51Parser.IfStatContext): LuaStatement {
+    override fun visitContinueStat(ctx: LuaParser.ContinueStatContext): LuaStatement = LuaStatement.Continue
+
+    override fun visitIfStat(ctx: LuaParser.IfStatContext): LuaStatement {
         val condition = visitNode<LuaExpression>(ctx.cond!!)
         val thenBlock = visitBlock(ctx.thenBlock!!)
         val elseIfs =
@@ -94,13 +108,13 @@ internal class LuaAstMapperVisitor(
         )
     }
 
-    override fun visitNumericForStat(ctx: Lua51Parser.NumericForStatContext): LuaStatement {
+    override fun visitNumericForStat(ctx: LuaParser.NumericForStatContext): LuaStatement {
         val start = visitNode<LuaExpression>(ctx.exp(0)!!)
         val limit = visitNode<LuaExpression>(ctx.exp(1)!!)
         val step = ctx.exp(2)?.let { visitNode<LuaExpression>(it) }
 
         return scopeContext.withBlock("<numeric for>") { scope ->
-            val variable = scopeContext.declareLocal(ctx.NAME().text)
+            val variable = scopeContext.declareLocal(ctx.name().text)
             val body =
                 LuaBlock(
                     statements = mapChunkStatements(ctx.block().chunk()),
@@ -116,11 +130,11 @@ internal class LuaAstMapperVisitor(
         }
     }
 
-    override fun visitGenericForStat(ctx: Lua51Parser.GenericForStatContext): LuaStatement {
+    override fun visitGenericForStat(ctx: LuaParser.GenericForStatContext): LuaStatement {
         val iterators = visitAll<LuaExpression>(ctx.explist().exp())
 
         return scopeContext.withBlock("<generic for>") { scope ->
-            val variables = ctx.namelist().NAME().map { scopeContext.declareLocal(it.text) }
+            val variables = ctx.namelist().name().map { scopeContext.declareLocal(it.text) }
             val body =
                 LuaBlock(
                     statements = mapChunkStatements(ctx.block().chunk()),
@@ -134,9 +148,9 @@ internal class LuaAstMapperVisitor(
         }
     }
 
-    override fun visitFunctionDeclStat(ctx: Lua51Parser.FunctionDeclStatContext): LuaStatement {
+    override fun visitFunctionDeclStat(ctx: LuaParser.FunctionDeclStatContext): LuaStatement {
         val funcNameCtx = ctx.funcname()
-        val allNames = funcNameCtx.NAME().map { it.text }
+        val allNames = funcNameCtx.name().map { it.text }
         val hasMethod = funcNameCtx.text.contains(':')
 
         val receiverChain = if (hasMethod) allNames.dropLast(1) else allNames
@@ -155,24 +169,101 @@ internal class LuaAstMapperVisitor(
         )
     }
 
-    override fun visitLocalFunctionDeclStat(ctx: Lua51Parser.LocalFunctionDeclStatContext): LuaStatement {
-        val name = scopeContext.declareLocal(ctx.NAME().text)
+    override fun visitLocalFunctionDeclStat(ctx: LuaParser.LocalFunctionDeclStatContext): LuaStatement {
+        val name = scopeContext.declareLocal(ctx.name().text)
         val fn = mapFuncbody(ctx.funcbody(), hasImplicitSelf = false)
         return LuaStatement.LocalFunctionDeclaration(name = name, function = fn)
     }
 
-    override fun visitLocalVarDeclStat(ctx: Lua51Parser.LocalVarDeclStatContext): LuaStatement {
+    override fun visitGlobalFunctionDeclStat(ctx: LuaParser.GlobalFunctionDeclStatContext): LuaStatement {
+        val name = scopeContext.resolveName(ctx.name().text)
+        val fn = mapFuncbody(ctx.funcbody(), hasImplicitSelf = false)
+        return LuaStatement.GlobalFunctionDeclaration(name = name, function = fn)
+    }
+
+    override fun visitLocalVarDeclStat(ctx: LuaParser.LocalVarDeclStatContext): LuaStatement {
         val initializers =
             ctx
                 .explist()
                 ?.exp()
                 ?.let { visitAll<LuaExpression>(it) }
                 .orEmpty()
-        val names = ctx.namelist().NAME().map { scopeContext.declareLocal(it.text) }
-        return LuaStatement.LocalVarDeclaration(names = names, initializers = initializers)
+        val parsed = parseAttNameList(ctx.attnamelist())
+        val names = parsed.names.map { scopeContext.declareLocal(it) }
+        return LuaStatement.LocalVarDeclaration(
+            names = names,
+            initializers = initializers,
+            attributes = parsed.attributes,
+            defaultAttribute = parsed.defaultAttribute,
+        )
     }
 
-    override fun visitReturnStat(ctx: Lua51Parser.ReturnStatContext): LuaStatement {
+    override fun visitGlobalVarDeclStat(ctx: LuaParser.GlobalVarDeclStatContext): LuaStatement {
+        val initializers =
+            ctx
+                .explist()
+                ?.exp()
+                ?.let { visitAll<LuaExpression>(it) }
+                .orEmpty()
+        val parsed = parseAttNameList(ctx.attnamelist())
+        val names = parsed.names.map { scopeContext.resolveName(it) }
+        return LuaStatement.GlobalVarDeclaration(
+            names = names,
+            initializers = initializers,
+            attributes = parsed.attributes,
+            defaultAttribute = parsed.defaultAttribute,
+        )
+    }
+
+    override fun visitGlobalWildcardStat(ctx: LuaParser.GlobalWildcardStatContext): LuaStatement =
+        LuaStatement.GlobalWildcard(
+            attribute = ctx.attrib()?.let(::parseVarAttribute),
+        )
+
+    private data class ParsedAttNameList(
+        val names: List<String>,
+        val attributes: List<LuaVarAttribute?>,
+        val defaultAttribute: LuaVarAttribute?,
+    )
+
+    private fun parseAttNameList(ctx: LuaParser.AttnamelistContext): ParsedAttNameList {
+        val names = mutableListOf<String>()
+        val attributes = mutableListOf<LuaVarAttribute?>()
+        var defaultAttribute: LuaVarAttribute? = null
+
+        for (child in ctx.children.orEmpty()) {
+            when (child) {
+                is LuaParser.AttribContext -> {
+                    val attr = parseVarAttribute(child)
+                    if (names.isEmpty()) {
+                        defaultAttribute = attr
+                    } else {
+                        attributes[attributes.lastIndex] = attr
+                    }
+                }
+
+                is LuaParser.NameContext -> {
+                    names += child.text
+                    attributes += null
+                }
+            }
+        }
+
+        val normalizedAttributes = if (attributes.any { it != null }) attributes else emptyList()
+        return ParsedAttNameList(
+            names = names,
+            attributes = normalizedAttributes,
+            defaultAttribute = defaultAttribute,
+        )
+    }
+
+    private fun parseVarAttribute(ctx: LuaParser.AttribContext): LuaVarAttribute {
+        val keyword = ctx.name().text
+        return LuaVarAttribute.fromKeywordOrNull(keyword)
+            ?: error("Unknown Lua variable attribute: <$keyword>")
+    }
+
+    override fun visitReturnStat(ctx: LuaParser.ReturnStatContext): LuaStatement {
         val values =
             ctx
                 .explist()
@@ -182,46 +273,45 @@ internal class LuaAstMapperVisitor(
         return LuaStatement.Return(values = values)
     }
 
-    override fun visitBreakStat(ctx: Lua51Parser.BreakStatContext): LuaStatement = LuaStatement.Break
+    override fun visitBreakStat(ctx: LuaParser.BreakStatContext): LuaStatement = LuaStatement.Break
 
-    override fun visitNameVar(ctx: Lua51Parser.NameVarContext): LuaLValue = scopeContext.resolveName(ctx.NAME().text)
+    override fun visitNameVar(ctx: LuaParser.NameVarContext): LuaLValue = scopeContext.resolveName(ctx.name().text)
 
-    override fun visitIndexVar(ctx: Lua51Parser.IndexVarContext): LuaLValue =
+    override fun visitIndexVar(ctx: LuaParser.IndexVarContext): LuaLValue =
         LuaLValue.TableIndex(
             target = visitNode<LuaExpression>(ctx.prefixexp()),
             index = visitNode<LuaExpression>(ctx.exp()),
         )
 
-    override fun visitFieldVar(ctx: Lua51Parser.FieldVarContext): LuaLValue =
+    override fun visitFieldVar(ctx: LuaParser.FieldVarContext): LuaLValue =
         LuaLValue.TableField(
             target = visitNode<LuaExpression>(ctx.prefixexp()),
-            fieldName = ctx.NAME().text,
+            fieldName = ctx.name().text,
         )
 
-    override fun visitNilExpr(ctx: Lua51Parser.NilExprContext): LuaExpression = LuaExpression.NilLiteral
+    override fun visitNilExpr(ctx: LuaParser.NilExprContext): LuaExpression = LuaExpression.NilLiteral
 
-    override fun visitFalseExpr(ctx: Lua51Parser.FalseExprContext): LuaExpression = LuaExpression.BooleanLiteral(false)
+    override fun visitFalseExpr(ctx: LuaParser.FalseExprContext): LuaExpression = LuaExpression.BooleanLiteral(false)
 
-    override fun visitTrueExpr(ctx: Lua51Parser.TrueExprContext): LuaExpression = LuaExpression.BooleanLiteral(true)
+    override fun visitTrueExpr(ctx: LuaParser.TrueExprContext): LuaExpression = LuaExpression.BooleanLiteral(true)
 
-    override fun visitVarargExpr(ctx: Lua51Parser.VarargExprContext): LuaExpression = LuaExpression.VarargLiteral
+    override fun visitVarargExpr(ctx: LuaParser.VarargExprContext): LuaExpression = LuaExpression.VarargLiteral
 
-    override fun visitNumberExpr(ctx: Lua51Parser.NumberExprContext): LuaExpression = parseLuaNumber(ctx.NUMBER().text)
+    override fun visitNumberExpr(ctx: LuaParser.NumberExprContext): LuaExpression = parseLuaNumber(ctx.NUMBER().text)
 
-    override fun visitStringExpr(ctx: Lua51Parser.StringExprContext): LuaExpression =
+    override fun visitStringExpr(ctx: LuaParser.StringExprContext): LuaExpression =
         LuaExpression.StringLiteral(parseLuaString(ctx.STRING().text))
 
-    override fun visitFunctionExpr(ctx: Lua51Parser.FunctionExprContext): LuaExpression =
+    override fun visitFunctionExpr(ctx: LuaParser.FunctionExprContext): LuaExpression =
         visitNode<LuaExpression.AnonymousFunction>(ctx.function())
 
-    override fun visitFunction(ctx: Lua51Parser.FunctionContext): LuaExpression.AnonymousFunction =
+    override fun visitFunction(ctx: LuaParser.FunctionContext): LuaExpression.AnonymousFunction =
         mapFuncbody(ctx.funcbody(), hasImplicitSelf = false)
 
-    override fun visitFuncbody(ctx: Lua51Parser.FuncbodyContext): LuaExpression.AnonymousFunction =
-        mapFuncbody(ctx, hasImplicitSelf = false)
+    override fun visitFuncbody(ctx: LuaParser.FuncbodyContext): LuaExpression.AnonymousFunction = mapFuncbody(ctx, hasImplicitSelf = false)
 
     private fun mapFuncbody(
-        ctx: Lua51Parser.FuncbodyContext,
+        ctx: LuaParser.FuncbodyContext,
         hasImplicitSelf: Boolean,
     ): LuaExpression.AnonymousFunction =
         scopeContext.withFunction { fnScope ->
@@ -229,23 +319,27 @@ internal class LuaAstMapperVisitor(
                 scopeContext.declareLocal("self")
             }
 
-            val (parameters, isVararg) =
+            val (parameters, isVararg, varargName) =
                 when (val parlist = ctx.parlist()) {
-                    is Lua51Parser.NamedParListContext -> {
-                        val params = parlist.namelist().NAME().map { scopeContext.declareLocal(it.text) }
-                        params to (parlist.childCount > 1)
+                    is LuaParser.NamedParListContext -> {
+                        val params = parlist.namelist().name().map { scopeContext.declareLocal(it.text) }
+                        val vararg = parlist.varargparam()
+                        val vName = vararg?.name()?.let { scopeContext.declareLocal(it.text) }
+                        Triple(params, vararg != null, vName)
                     }
 
-                    is Lua51Parser.VarargParListContext -> {
-                        emptyList<LuaName>() to true
+                    is LuaParser.VarargParListContext -> {
+                        val vararg = parlist.varargparam()
+                        val vName = vararg.name()?.let { scopeContext.declareLocal(it.text) }
+                        Triple(emptyList(), true, vName)
                     }
 
                     null -> {
-                        emptyList<LuaName>() to false
+                        Triple(emptyList(), false, null)
                     }
 
                     else -> {
-                        emptyList<LuaName>() to false
+                        Triple(emptyList(), false, null)
                     }
                 }
 
@@ -255,13 +349,14 @@ internal class LuaAstMapperVisitor(
                 isVararg = isVararg,
                 block = body,
                 scope = fnScope,
+                varargName = varargName,
             )
         }
 
-    override fun visitTableConstructorExpr(ctx: Lua51Parser.TableConstructorExprContext): LuaExpression =
+    override fun visitTableConstructorExpr(ctx: LuaParser.TableConstructorExprContext): LuaExpression =
         visitTableconstructor(ctx.tableconstructor())
 
-    override fun visitTableconstructor(ctx: Lua51Parser.TableconstructorContext): LuaExpression.TableConstructor {
+    override fun visitTableconstructor(ctx: LuaParser.TableconstructorContext): LuaExpression.TableConstructor {
         val fields =
             ctx
                 .fieldlist()
@@ -271,39 +366,41 @@ internal class LuaAstMapperVisitor(
         return LuaExpression.TableConstructor(fields = fields)
     }
 
-    override fun visitIndexedField(ctx: Lua51Parser.IndexedFieldContext): LuaField =
+    override fun visitIndexedField(ctx: LuaParser.IndexedFieldContext): LuaField =
         LuaField.Indexed(key = visitNode(ctx.exp(0)!!), value = visitNode(ctx.exp(1)!!))
 
-    override fun visitNamedField(ctx: Lua51Parser.NamedFieldContext): LuaField =
-        LuaField.Named(name = ctx.NAME().text, value = visitNode(ctx.exp()))
+    override fun visitNamedField(ctx: LuaParser.NamedFieldContext): LuaField =
+        LuaField.Named(name = ctx.name().text, value = visitNode(ctx.exp()))
 
-    override fun visitPositionalField(ctx: Lua51Parser.PositionalFieldContext): LuaField = LuaField.Positional(value = visitNode(ctx.exp()))
+    override fun visitPositionalField(ctx: LuaParser.PositionalFieldContext): LuaField = LuaField.Positional(value = visitNode(ctx.exp()))
 
-    override fun visitUnaryExpr(ctx: Lua51Parser.UnaryExprContext): LuaExpression {
+    override fun visitUnaryExpr(ctx: LuaParser.UnaryExprContext): LuaExpression {
         val op =
             when (val text = ctx.op?.text) {
                 "not" -> LuaUnaryOperator.Not
                 "#" -> LuaUnaryOperator.Length
                 "-" -> LuaUnaryOperator.Negate
+                "~" -> LuaUnaryOperator.BitNot
                 else -> error("Unknown unary operator: $text")
             }
         return LuaExpression.UnaryOp(op = op, operand = visitNode(ctx.exp()))
     }
 
-    override fun visitPowExpr(ctx: Lua51Parser.PowExprContext): LuaExpression = binary(ctx.exp(0)!!, LuaBinaryOperator.Power, ctx.exp(1)!!)
+    override fun visitPowExpr(ctx: LuaParser.PowExprContext): LuaExpression = binary(ctx.exp(0)!!, LuaBinaryOperator.Power, ctx.exp(1)!!)
 
-    override fun visitMulDivModExpr(ctx: Lua51Parser.MulDivModExprContext): LuaExpression {
+    override fun visitMulDivModExpr(ctx: LuaParser.MulDivModExprContext): LuaExpression {
         val op =
             when (val text = ctx.op?.text) {
                 "*" -> LuaBinaryOperator.Multiply
                 "/" -> LuaBinaryOperator.Divide
+                "//" -> LuaBinaryOperator.FloorDivide
                 "%" -> LuaBinaryOperator.Modulo
                 else -> error("Unknown multiplicative operator: $text")
             }
         return binary(ctx.exp(0)!!, op, ctx.exp(1)!!)
     }
 
-    override fun visitAddSubExpr(ctx: Lua51Parser.AddSubExprContext): LuaExpression {
+    override fun visitAddSubExpr(ctx: LuaParser.AddSubExprContext): LuaExpression {
         val op =
             when (val text = ctx.op?.text) {
                 "+" -> LuaBinaryOperator.Add
@@ -313,10 +410,29 @@ internal class LuaAstMapperVisitor(
         return binary(ctx.exp(0)!!, op, ctx.exp(1)!!)
     }
 
-    override fun visitConcatExpr(ctx: Lua51Parser.ConcatExprContext): LuaExpression =
+    override fun visitConcatExpr(ctx: LuaParser.ConcatExprContext): LuaExpression =
         binary(ctx.exp(0)!!, LuaBinaryOperator.Concat, ctx.exp(1)!!)
 
-    override fun visitRelExpr(ctx: Lua51Parser.RelExprContext): LuaExpression {
+    override fun visitShiftExpr(ctx: LuaParser.ShiftExprContext): LuaExpression {
+        val op =
+            when (val text = ctx.op?.text) {
+                "<<" -> LuaBinaryOperator.ShiftLeft
+                ">>" -> LuaBinaryOperator.ShiftRight
+                else -> error("Unknown shift operator: $text")
+            }
+        return binary(ctx.exp(0)!!, op, ctx.exp(1)!!)
+    }
+
+    override fun visitBitAndExpr(ctx: LuaParser.BitAndExprContext): LuaExpression =
+        binary(ctx.exp(0)!!, LuaBinaryOperator.BitAnd, ctx.exp(1)!!)
+
+    override fun visitBitXorExpr(ctx: LuaParser.BitXorExprContext): LuaExpression =
+        binary(ctx.exp(0)!!, LuaBinaryOperator.BitXor, ctx.exp(1)!!)
+
+    override fun visitBitOrExpr(ctx: LuaParser.BitOrExprContext): LuaExpression =
+        binary(ctx.exp(0)!!, LuaBinaryOperator.BitOr, ctx.exp(1)!!)
+
+    override fun visitRelExpr(ctx: LuaParser.RelExprContext): LuaExpression {
         val op =
             when (val text = ctx.op?.text) {
                 "<" -> LuaBinaryOperator.Lt
@@ -330,14 +446,14 @@ internal class LuaAstMapperVisitor(
         return binary(ctx.exp(0)!!, op, ctx.exp(1)!!)
     }
 
-    override fun visitAndExpr(ctx: Lua51Parser.AndExprContext): LuaExpression = binary(ctx.exp(0)!!, LuaBinaryOperator.And, ctx.exp(1)!!)
+    override fun visitAndExpr(ctx: LuaParser.AndExprContext): LuaExpression = binary(ctx.exp(0)!!, LuaBinaryOperator.And, ctx.exp(1)!!)
 
-    override fun visitOrExpr(ctx: Lua51Parser.OrExprContext): LuaExpression = binary(ctx.exp(0)!!, LuaBinaryOperator.Or, ctx.exp(1)!!)
+    override fun visitOrExpr(ctx: LuaParser.OrExprContext): LuaExpression = binary(ctx.exp(0)!!, LuaBinaryOperator.Or, ctx.exp(1)!!)
 
     private fun binary(
-        left: Lua51Parser.ExpContext,
+        left: LuaParser.ExpContext,
         op: LuaBinaryOperator,
-        right: Lua51Parser.ExpContext,
+        right: LuaParser.ExpContext,
     ): LuaExpression.BinaryOp =
         LuaExpression.BinaryOp(
             left = visitNode(left),
@@ -345,53 +461,53 @@ internal class LuaAstMapperVisitor(
             right = visitNode(right),
         )
 
-    override fun visitPrefixExpr(ctx: Lua51Parser.PrefixExprContext): LuaExpression = visitNode(ctx.prefixexp())
+    override fun visitPrefixExpr(ctx: LuaParser.PrefixExprContext): LuaExpression = visitNode(ctx.prefixexp())
 
-    override fun visitNamePrefixExp(ctx: Lua51Parser.NamePrefixExpContext): LuaExpression = scopeContext.resolveName(ctx.NAME().text)
+    override fun visitNamePrefixExp(ctx: LuaParser.NamePrefixExpContext): LuaExpression = scopeContext.resolveName(ctx.name().text)
 
-    override fun visitParenPrefixExp(ctx: Lua51Parser.ParenPrefixExpContext): LuaExpression = visitNode(ctx.exp())
+    override fun visitParenPrefixExp(ctx: LuaParser.ParenPrefixExpContext): LuaExpression = visitNode(ctx.exp())
 
-    override fun visitIndexPrefixExp(ctx: Lua51Parser.IndexPrefixExpContext): LuaExpression =
+    override fun visitIndexPrefixExp(ctx: LuaParser.IndexPrefixExpContext): LuaExpression =
         LuaLValue.TableIndex(
             target = visitNode(ctx.prefixexp()),
             index = visitNode(ctx.exp()),
         )
 
-    override fun visitFieldPrefixExp(ctx: Lua51Parser.FieldPrefixExpContext): LuaExpression =
+    override fun visitFieldPrefixExp(ctx: LuaParser.FieldPrefixExpContext): LuaExpression =
         LuaLValue.TableField(
             target = visitNode(ctx.prefixexp()),
-            fieldName = ctx.NAME().text,
+            fieldName = ctx.name().text,
         )
 
-    override fun visitCallPrefixExp(ctx: Lua51Parser.CallPrefixExpContext): LuaExpression =
+    override fun visitCallPrefixExp(ctx: LuaParser.CallPrefixExpContext): LuaExpression =
         LuaExpression.FunctionCall(
             target = visitNode(ctx.prefixexp()),
             args = extractArgs(ctx.args()),
         )
 
-    override fun visitMethodCallPrefixExp(ctx: Lua51Parser.MethodCallPrefixExpContext): LuaExpression =
+    override fun visitMethodCallPrefixExp(ctx: LuaParser.MethodCallPrefixExpContext): LuaExpression =
         LuaExpression.MethodCall(
             target = visitNode(ctx.prefixexp()),
-            methodName = ctx.NAME().text,
+            methodName = ctx.name().text,
             args = extractArgs(ctx.args()),
         )
 
-    override fun visitCallFunctionCall(ctx: Lua51Parser.CallFunctionCallContext): LuaExpression =
+    override fun visitCallFunctionCall(ctx: LuaParser.CallFunctionCallContext): LuaExpression =
         LuaExpression.FunctionCall(
             target = visitNode(ctx.prefixexp()),
             args = extractArgs(ctx.args()),
         )
 
-    override fun visitMethodCallFunctionCall(ctx: Lua51Parser.MethodCallFunctionCallContext): LuaExpression =
+    override fun visitMethodCallFunctionCall(ctx: LuaParser.MethodCallFunctionCallContext): LuaExpression =
         LuaExpression.MethodCall(
             target = visitNode(ctx.prefixexp()),
-            methodName = ctx.NAME().text,
+            methodName = ctx.name().text,
             args = extractArgs(ctx.args()),
         )
 
-    private fun extractArgs(ctx: Lua51Parser.ArgsContext): List<LuaExpression> =
+    private fun extractArgs(ctx: LuaParser.ArgsContext): List<LuaExpression> =
         when (ctx) {
-            is Lua51Parser.ParenArgsContext -> {
+            is LuaParser.ParenArgsContext -> {
                 ctx
                     .explist()
                     ?.exp()
@@ -399,11 +515,11 @@ internal class LuaAstMapperVisitor(
                     .orEmpty()
             }
 
-            is Lua51Parser.TableArgsContext -> {
+            is LuaParser.TableArgsContext -> {
                 listOf(visitTableconstructor(ctx.tableconstructor()))
             }
 
-            is Lua51Parser.StringArgsContext -> {
+            is LuaParser.StringArgsContext -> {
                 listOf(LuaExpression.StringLiteral(parseLuaString(ctx.STRING().text)))
             }
 
@@ -415,6 +531,10 @@ internal class LuaAstMapperVisitor(
     private fun parseLuaNumber(text: String): LuaExpression {
         if (text.startsWith("0x", ignoreCase = true)) {
             val hex = text.substring(2)
+            if ('.' in hex || 'p' in hex || 'P' in hex) {
+                val normalized = if ('p' in text || 'P' in text) text else "${text}p0"
+                return LuaExpression.DoubleLiteral(normalized.toDouble())
+            }
             hex.toIntOrNull(16)?.let { return LuaExpression.IntLiteral(it) }
             hex.toLongOrNull(16)?.let { return LuaExpression.LongLiteral(it) }
             val asDouble = hex.fold(0.0) { acc, c -> acc * 16.0 + c.digitToInt(16) }
@@ -485,6 +605,36 @@ internal class LuaAstMapperVisitor(
                 'v' -> {
                     result.append('\u000B')
                     i++
+                }
+
+                'z' -> {
+                    i++
+                    while (i < inner.length && inner[i] in " \t\r\n\u000B\u000C") {
+                        i++
+                    }
+                }
+
+                'x' -> {
+                    require(i + 2 < inner.length) { "Incomplete hex escape sequence" }
+                    val code = inner.substring(i + 1, i + 3).toInt(16)
+                    result.append(Char(code))
+                    i += 3
+                }
+
+                'u' -> {
+                    require(i + 1 < inner.length && inner[i + 1] == '{') { "Invalid unicode escape sequence" }
+                    val closeBrace = inner.indexOf('}', startIndex = i + 2)
+                    require(closeBrace != -1) { "Unterminated unicode escape sequence" }
+                    val code = inner.substring(i + 2, closeBrace).toInt(16)
+                    require(code <= 0x10FFFF) { "Unicode escape sequence out of range: \\u{${inner.substring(i + 2, closeBrace)}}" }
+                    if (code <= 0xFFFF) {
+                        result.append(Char(code))
+                    } else {
+                        val high = ((code - 0x10000) ushr 10) + 0xD800
+                        val low = ((code - 0x10000) and 0x3FF) + 0xDC00
+                        result.append(Char(high)).append(Char(low))
+                    }
+                    i = closeBrace + 1
                 }
 
                 '\\', '"', '\'' -> {

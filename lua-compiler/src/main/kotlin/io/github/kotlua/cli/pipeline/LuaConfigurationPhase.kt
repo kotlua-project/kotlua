@@ -110,11 +110,12 @@ object LuaConfigurationUpdater : ConfigurationUpdater<K2LuaCompilerArguments>() 
             }
         }
 
-        arguments.resolveLuaLanguageFeatures {
-            configuration.report(LUA_ARGUMENT_ERROR, it)
-        }?.let {
-            configuration.luaLanguageFeatures = it
-        }
+        arguments
+            .resolveLuaLanguageFeatures {
+                configuration.report(LUA_ARGUMENT_ERROR, it)
+            }?.let {
+                configuration.luaLanguageFeatures = it
+            }
 
         configuration.nopack = arguments.nopack
 

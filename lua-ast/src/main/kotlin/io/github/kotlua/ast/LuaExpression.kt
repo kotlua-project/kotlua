@@ -62,6 +62,7 @@ sealed interface LuaExpression : LuaNode {
         val isVararg: Boolean,
         val block: LuaBlock,
         val scope: LuaScope,
+        val varargName: LuaName? = null,
     ) : LuaExpression
 
     data class FunctionCall(

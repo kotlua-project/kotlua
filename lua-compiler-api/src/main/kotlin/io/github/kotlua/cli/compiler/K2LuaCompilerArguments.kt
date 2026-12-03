@@ -198,38 +198,41 @@ fun K2LuaCompilerArguments.resolveLuaLanguageFeatures(
         reportError(message)
     }
 
-    val baseProfile = if (luaVersion == null) {
-        LuaProfile.DEFAULT
-    } else {
-        LuaProfile.fromCliNameOrNull(luaVersion) ?: run {
-            onError(
-                "Unknown ${K2LuaCompilerArguments::luaVersion.cliArgument}='$luaVersion'. " +
-                        "Expected one of: ${LuaProfile.acceptableArguments.joinToString(", ")}.",
-            )
+    val baseProfile =
+        if (luaVersion == null) {
             LuaProfile.DEFAULT
+        } else {
+            LuaProfile.fromCliNameOrNull(luaVersion) ?: run {
+                onError(
+                    "Unknown ${K2LuaCompilerArguments::luaVersion.cliArgument}='$luaVersion'. " +
+                        "Expected one of: ${LuaProfile.acceptableArguments.joinToString(", ")}.",
+                )
+                LuaProfile.DEFAULT
+            }
         }
-    }
     val base = baseProfile.features
 
-    val bitwiseMode = luaBitwise?.let { raw ->
-        LuaBitwiseMode.fromCliNameOrNull(raw) ?: run {
-            onError(
-                "Unknown ${K2LuaCompilerArguments::luaBitwise.cliArgument}='$raw'. " +
+    val bitwiseMode =
+        luaBitwise?.let { raw ->
+            LuaBitwiseMode.fromCliNameOrNull(raw) ?: run {
+                onError(
+                    "Unknown ${K2LuaCompilerArguments::luaBitwise.cliArgument}='$raw'. " +
                         "Expected one of: ${LuaBitwiseMode.acceptableArguments.joinToString(", ")}.",
-            )
-            null
-        }
-    } ?: base.bitwiseMode
+                )
+                null
+            }
+        } ?: base.bitwiseMode
 
-    val integer64Mode = luaInt64?.let { raw ->
-        LuaInteger64Mode.fromCliNameOrNull(raw) ?: run {
-            onError(
-                "Unknown ${K2LuaCompilerArguments::luaInt64.cliArgument}='$raw'. " +
+    val integer64Mode =
+        luaInt64?.let { raw ->
+            LuaInteger64Mode.fromCliNameOrNull(raw) ?: run {
+                onError(
+                    "Unknown ${K2LuaCompilerArguments::luaInt64.cliArgument}='$raw'. " +
                         "Expected one of: ${LuaInteger64Mode.acceptableArguments.joinToString(", ")}.",
-            )
-            null
-        }
-    } ?: base.integer64Mode
+                )
+                null
+            }
+        } ?: base.integer64Mode
 
     val hasFloorDivision =
         parseBooleanFlag(K2LuaCompilerArguments::luaFloorDivision.cliArgument, luaFloorDivision, onError)

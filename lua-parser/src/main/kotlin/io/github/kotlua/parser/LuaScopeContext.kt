@@ -86,4 +86,8 @@ class LuaScopeContext(
     fun declareLocal(identifier: String): LuaName = currentScope.shadowName(identifier)
 
     fun resolveName(identifier: String): LuaName = currentScope.findName(identifier) ?: rootScope.declareName(identifier)
+
+    fun declareLabel(identifier: String): LuaName = currentScope.declareLabel(identifier)
+
+    fun resolveLabel(identifier: String): LuaName = currentScope.findLabel(identifier) ?: currentScope.declareLabel(identifier)
 }

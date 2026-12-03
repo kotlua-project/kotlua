@@ -20,8 +20,8 @@ import io.github.kotlua.ast.LuaExpression
 import io.github.kotlua.ast.LuaStatement
 import io.github.kotlua.ast.scope.LuaRootScope
 import io.github.kotlua.ast.scope.LuaScope
-import io.github.kotlua.parser.generated.Lua51Lexer
-import io.github.kotlua.parser.generated.Lua51Parser
+import io.github.kotlua.parser.generated.LuaLexer
+import io.github.kotlua.parser.generated.LuaParser
 import org.antlr.v4.kotlinruntime.BaseErrorListener
 import org.antlr.v4.kotlinruntime.CharStreams
 import org.antlr.v4.kotlinruntime.CommonTokenStream
@@ -49,23 +49,23 @@ class LuaAstMapper(
             }
 
         val lexer =
-            Lua51Lexer(CharStreams.fromString(code)).apply {
+            LuaLexer(CharStreams.fromString(code)).apply {
                 removeErrorListeners()
                 addErrorListener(errorListener)
             }
         val parser =
-            Lua51Parser(CommonTokenStream(lexer)).apply {
+            LuaParser(CommonTokenStream(lexer)).apply {
                 removeErrorListeners()
                 addErrorListener(errorListener)
             }
 
         return when (val tree = parser.expressionOrStatements()) {
-            is Lua51Parser.SingleExpInputContext -> {
+            is LuaParser.SingleExpInputContext -> {
                 val expr = mapExpression(tree.exp())
                 listOf(LuaStatement.Return(listOf(expr)))
             }
 
-            is Lua51Parser.StatementsInputContext -> {
+            is LuaParser.StatementsInputContext -> {
                 mapChunk(tree.chunk()).statements
             }
 
@@ -75,13 +75,13 @@ class LuaAstMapper(
         }
     }
 
-    fun mapChunk(chunk: Lua51Parser.ChunkContext): LuaBlock = LuaAstMapperVisitor(scopeContext).visitChunk(chunk)
+    fun mapChunk(chunk: LuaParser.ChunkContext): LuaBlock = LuaAstMapperVisitor(scopeContext).visitChunk(chunk)
 
-    fun mapStatement(statement: Lua51Parser.StatContext): LuaStatement =
+    fun mapStatement(statement: LuaParser.StatContext): LuaStatement =
         LuaAstMapperVisitor(scopeContext).visit(statement) as? LuaStatement
             ?: error("Expecting a statement")
 
-    fun mapExpression(expression: Lua51Parser.ExpContext): LuaExpression =
+    fun mapExpression(expression: LuaParser.ExpContext): LuaExpression =
         LuaAstMapperVisitor(scopeContext).visit(expression) as? LuaExpression
             ?: error("Expecting an expression")
 }

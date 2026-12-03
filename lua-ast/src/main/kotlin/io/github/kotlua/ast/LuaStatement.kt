@@ -19,11 +19,35 @@ sealed interface LuaStatement : LuaNode {
     data class LocalVarDeclaration(
         val names: List<LuaName>,
         val initializers: List<LuaExpression>,
+        val attributes: List<LuaVarAttribute?> = emptyList(),
+        val defaultAttribute: LuaVarAttribute? = null,
     ) : LuaStatement {
         init {
             require(names.isNotEmpty())
+            require(attributes.isEmpty() || attributes.size == names.size)
         }
     }
+
+    data class GlobalVarDeclaration(
+        val names: List<LuaName>,
+        val initializers: List<LuaExpression> = emptyList(),
+        val attributes: List<LuaVarAttribute?> = emptyList(),
+        val defaultAttribute: LuaVarAttribute? = null,
+    ) : LuaStatement {
+        init {
+            require(names.isNotEmpty())
+            require(attributes.isEmpty() || attributes.size == names.size)
+        }
+    }
+
+    data class GlobalFunctionDeclaration(
+        val name: LuaName,
+        val function: LuaExpression.AnonymousFunction,
+    ) : LuaStatement
+
+    data class GlobalWildcard(
+        val attribute: LuaVarAttribute? = null,
+    ) : LuaStatement
 
     data object Empty : LuaStatement
 
@@ -84,6 +108,16 @@ sealed interface LuaStatement : LuaNode {
     ) : LuaStatement
 
     data object Break : LuaStatement
+
+    data object Continue : LuaStatement
+
+    data class Label(
+        val name: LuaName,
+    ) : LuaStatement
+
+    data class Goto(
+        val target: LuaName,
+    ) : LuaStatement
 
     data class Return(
         val values: List<LuaExpression> = emptyList(),

@@ -60,6 +60,10 @@ private class LuaNameRemappingTransformer(
         when (stmt) {
             LuaStatement.Empty,
             LuaStatement.Break,
+            LuaStatement.Continue,
+            is LuaStatement.GlobalWildcard,
+            is LuaStatement.Label,
+            is LuaStatement.Goto,
             -> {
                 stmt
             }
@@ -75,6 +79,18 @@ private class LuaNameRemappingTransformer(
             is LuaStatement.Return -> {
                 stmt.copy(
                     values = stmt.values.map(::remapExpression),
+                )
+            }
+
+            is LuaStatement.GlobalVarDeclaration -> {
+                stmt.copy(
+                    initializers = stmt.initializers.map(::remapExpression),
+                )
+            }
+
+            is LuaStatement.GlobalFunctionDeclaration -> {
+                stmt.copy(
+                    function = remapExpression(stmt.function) as LuaExpression.AnonymousFunction,
                 )
             }
 
