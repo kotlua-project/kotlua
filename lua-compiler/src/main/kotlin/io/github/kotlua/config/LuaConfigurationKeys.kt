@@ -15,6 +15,7 @@
  */
 package io.github.kotlua.config
 
+import io.github.kotlua.cli.compiler.LuaLanguageFeatures
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.CompilerConfigurationKey
 import java.io.File
@@ -37,6 +38,9 @@ object LuaConfigurationKeys {
 
     @JvmField
     val CALL_MAIN = CompilerConfigurationKey.create<Boolean>("CALL_MAIN")
+
+    @JvmField
+    val LANGUAGE_FEATURES = CompilerConfigurationKey.create<LuaLanguageFeatures>("LUA_LANGUAGE_FEATURES")
 }
 
 var CompilerConfiguration.includes: String?
@@ -68,8 +72,15 @@ var CompilerConfiguration.nopack: Boolean
     set(value) {
         put(LuaConfigurationKeys.NO_PACK, value)
     }
+
 var CompilerConfiguration.callMain: Boolean
     get() = get(LuaConfigurationKeys.CALL_MAIN, true)
     set(value) {
         put(LuaConfigurationKeys.CALL_MAIN, value)
+    }
+
+var CompilerConfiguration.luaLanguageFeatures: LuaLanguageFeatures
+    get() = get(LuaConfigurationKeys.LANGUAGE_FEATURES)!!
+    set(value) {
+        put(LuaConfigurationKeys.LANGUAGE_FEATURES, value)
     }

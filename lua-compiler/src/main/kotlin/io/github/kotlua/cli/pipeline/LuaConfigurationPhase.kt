@@ -21,9 +21,11 @@ package io.github.kotlua.cli.pipeline
 import io.github.kotlua.cli.LuaCliDiagnostics.LUA_ARGUMENT_ERROR
 import io.github.kotlua.cli.LuaCliDiagnostics.LUA_ARGUMENT_WARNING
 import io.github.kotlua.cli.compiler.K2LuaCompilerArguments
+import io.github.kotlua.cli.compiler.resolveLuaLanguageFeatures
 import io.github.kotlua.config.callMain
 import io.github.kotlua.config.includes
 import io.github.kotlua.config.libraries
+import io.github.kotlua.config.luaLanguageFeatures
 import io.github.kotlua.config.nopack
 import io.github.kotlua.config.outputDir
 import io.github.kotlua.config.outputName
@@ -106,6 +108,12 @@ object LuaConfigurationUpdater : ConfigurationUpdater<K2LuaCompilerArguments>() 
                     "Invalid value of '${K2LuaCompilerArguments::main.cliArgument}'. Valid values are 'call' or 'noCall'.",
                 )
             }
+        }
+
+        arguments.resolveLuaLanguageFeatures {
+            configuration.report(LUA_ARGUMENT_ERROR, it)
+        }?.let {
+            configuration.luaLanguageFeatures = it
         }
 
         configuration.nopack = arguments.nopack

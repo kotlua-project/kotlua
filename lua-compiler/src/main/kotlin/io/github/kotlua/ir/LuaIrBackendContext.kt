@@ -16,6 +16,7 @@
 package io.github.kotlua.ir
 
 import io.github.kotlua.config.callMain
+import io.github.kotlua.config.luaLanguageFeatures
 import io.github.kotlua.ir.lower.LuaInnerClassesSupport
 import io.github.kotlua.ir.utils.LuaInlineClassesUtils
 import org.jetbrains.kotlin.backend.common.CommonBackendContext
@@ -43,6 +44,7 @@ class LuaIrBackendContext(
 ) : CommonBackendContext {
     val phaseConfig = configuration.phaseConfig ?: PhaseConfig()
     val callMain = configuration.callMain
+    val luaLanguageFeatures = configuration.luaLanguageFeatures
     override val typeSystem: IrTypeSystemContext = IrTypeSystemContextImpl(irBuiltIns)
     override val inlineClassesUtils = LuaInlineClassesUtils(this)
     override val irFactory: IrFactory = symbolTable.irFactory
