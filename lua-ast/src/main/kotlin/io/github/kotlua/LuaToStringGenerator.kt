@@ -359,6 +359,12 @@ class LuaToStringGenerator private constructor(
                 LuaBinaryOperator.Neq -> "~="
                 LuaBinaryOperator.And -> "and"
                 LuaBinaryOperator.Or -> "or"
+                LuaBinaryOperator.BitOr -> "|"
+                LuaBinaryOperator.BitXor -> "~"
+                LuaBinaryOperator.BitAnd -> "&"
+                LuaBinaryOperator.ShiftLeft -> "<<"
+                LuaBinaryOperator.ShiftRight -> ">>"
+                LuaBinaryOperator.FloorDivide -> "//"
             }
         printToOutput(str)
     }
@@ -368,6 +374,7 @@ class LuaToStringGenerator private constructor(
             LuaUnaryOperator.Not -> printToOutput("not ")
             LuaUnaryOperator.Length -> printToOutput('#')
             LuaUnaryOperator.Negate -> printToOutput('-')
+            LuaUnaryOperator.BitNot -> printToOutput("~")
         }
     }
 

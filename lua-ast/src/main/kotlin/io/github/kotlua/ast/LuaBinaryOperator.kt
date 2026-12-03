@@ -29,20 +29,28 @@ enum class LuaBinaryOperator(
     Eq(3),
     Neq(3),
 
-    Concat(4, isRightAssociative = true),
+    BitOr(4),
+    BitXor(5),
+    BitAnd(6),
 
-    Add(5),
-    Subtract(5),
+    ShiftLeft(7),
+    ShiftRight(7),
 
-    Multiply(6),
-    Divide(6),
-    Modulo(6),
+    Concat(8, isRightAssociative = true),
 
-    Power(8, isRightAssociative = true),
+    Add(9),
+    Subtract(9),
+
+    Multiply(10),
+    Divide(10),
+    FloorDivide(10),
+    Modulo(10),
+
+    Power(12, isRightAssociative = true),
     ;
 
     companion object {
-        const val UNARY_PRECEDENCE = 7
-        const val ATOM_PRECEDENCE = 9
+        const val UNARY_PRECEDENCE = 11
+        const val ATOM_PRECEDENCE = 13
     }
 }

@@ -19,4 +19,5 @@ enum class LuaUnaryOperator {
     Not,
     Length,
     Negate,
+    BitNot,
 }
