@@ -114,7 +114,7 @@ internal fun longEquals(a: Long, b: Long): Boolean =
 
 @UsedFromCompilerGeneratedCode
 internal fun longHashCode(a: Long): Int =
-    bitXor(hiOf(a), toInt32(loOf(a)))
+    hiOf(a) xor toInt32(loOf(a))
 
 @UsedFromCompilerGeneratedCode
 internal fun longCompare(a: Long, b: Long): Int {
@@ -331,82 +331,71 @@ internal fun longModulo(a: Long, b: Long): Long {
 @UsedFromCompilerGeneratedCode
 internal fun longAnd(a: Long, b: Long): Long =
     makeLong(
-        luaMod(bitAnd(toInt32(loOf(a)), toInt32(loOf(b))), TWO_32).unsafeCast<Double>(),
-        bitAnd(hiOf(a), hiOf(b)),
+        luaMod(toInt32(loOf(a)) and toInt32(loOf(b)), TWO_32).unsafeCast<Double>(),
+        hiOf(a) and hiOf(b),
     )
 
 @UsedFromCompilerGeneratedCode
 internal fun longOr(a: Long, b: Long): Long =
     makeLong(
-        luaMod(bitOr(toInt32(loOf(a)), toInt32(loOf(b))), TWO_32).unsafeCast<Double>(),
-        bitOr(hiOf(a), hiOf(b)),
+        luaMod(toInt32(loOf(a)) or toInt32(loOf(b)), TWO_32).unsafeCast<Double>(),
+        hiOf(a) or hiOf(b),
     )
 
 @UsedFromCompilerGeneratedCode
 internal fun longXor(a: Long, b: Long): Long =
     makeLong(
-        luaMod(bitXor(toInt32(loOf(a)), toInt32(loOf(b))), TWO_32).unsafeCast<Double>(),
-        bitXor(hiOf(a), hiOf(b)),
+        luaMod(toInt32(loOf(a)) xor toInt32(loOf(b)), TWO_32).unsafeCast<Double>(),
+        hiOf(a) xor hiOf(b),
     )
 
 @UsedFromCompilerGeneratedCode
 internal fun longInv(a: Long): Long =
-    makeLong(luaMinus(4294967295.0, loOf(a)).unsafeCast<Double>(), bitNot(hiOf(a)))
+    makeLong(luaMinus(4294967295.0, loOf(a)).unsafeCast<Double>(), hiOf(a).inv())
 
 @UsedFromCompilerGeneratedCode
 internal fun longShiftLeft(a: Long, bitCount: Int): Long {
-    val s = bitAnd(bitCount, 63)
+    val s = bitCount and 63
     if (luaEq(s, 0)) return a
-    val aLo = loOf(a)
+    val loInt = toInt32(loOf(a))
     val aHi = hiOf(a)
     if (luaLt(s, 32)) {
-        val p: Double = luaPow(2.0, s).unsafeCast<Double>()
-        val shiftedLo: Double = luaMult(aLo, p).unsafeCast<Double>()
-        val newLo: Double = luaMod(shiftedLo, TWO_32).unsafeCast<Double>()
-        val carry: Double = LuaMath.floor(luaDiv(shiftedLo, TWO_32)).unsafeCast<Double>()
-        val newHi: Int = toInt32(luaPlus(luaMult(aHi, p), carry))
+        val newLo: Double = luaMod(loInt shl s, TWO_32).unsafeCast<Double>()
+        val newHi: Int = (aHi shl s) or (loInt ushr luaMinus(32, s).unsafeCast<Int>())
         return makeLong(newLo, newHi)
     }
-    val p: Double = luaPow(2.0, luaMinus(s, 32)).unsafeCast<Double>()
-    return makeLong(0.0, toInt32(luaMult(aLo, p)))
+    return makeLong(0.0, loInt shl luaMinus(s, 32).unsafeCast<Int>())
 }
 
 @UsedFromCompilerGeneratedCode
 internal fun longShiftRight(a: Long, bitCount: Int): Long {
-    val s = bitAnd(bitCount, 63)
+    val s = bitCount and 63
     if (luaEq(s, 0)) return a
-    val aLo = loOf(a)
+    val loInt = toInt32(loOf(a))
     val aHi = hiOf(a)
     if (luaLt(s, 32)) {
-        val p: Double = luaPow(2.0, s).unsafeCast<Double>()
-        val invP: Double = luaPow(2.0, luaMinus(32, s)).unsafeCast<Double>()
-        val newHi: Int = LuaMath.floor(luaDiv(aHi, p)).unsafeCast<Int>()
-        val hiRem: Double = luaMod(aHi, p).unsafeCast<Double>()
-        val newLo: Double = luaPlus(LuaMath.floor(luaDiv(aLo, p)), luaMult(hiRem, invP)).unsafeCast<Double>()
+        val newHi: Int = aHi shr s
+        val newLo: Double = luaMod((loInt ushr s) or (aHi shl luaMinus(32, s).unsafeCast<Int>()), TWO_32).unsafeCast<Double>()
         return makeLong(newLo, newHi)
     }
-    val p: Double = luaPow(2.0, luaMinus(s, 32)).unsafeCast<Double>()
-    val newLo: Double = luaMod(LuaMath.floor(luaDiv(aHi, p)), TWO_32).unsafeCast<Double>()
+    val newLo: Double = luaMod(aHi shr luaMinus(s, 32).unsafeCast<Int>(), TWO_32).unsafeCast<Double>()
     val newHi: Int = if (luaLt(aHi, 0)) -1 else 0
     return makeLong(newLo, newHi)
 }
 
 @UsedFromCompilerGeneratedCode
 internal fun longShiftRightUnsigned(a: Long, bitCount: Int): Long {
-    val s = bitAnd(bitCount, 63)
+    val s = bitCount and 63
     if (luaEq(s, 0)) return a
-    val aLo = loOf(a)
-    val hiU: Double = luaMod(hiOf(a), TWO_32).unsafeCast<Double>()
+    val loInt = toInt32(loOf(a))
+    val aHi = hiOf(a)
     if (luaLt(s, 32)) {
-        val p: Double = luaPow(2.0, s).unsafeCast<Double>()
-        val invP: Double = luaPow(2.0, luaMinus(32, s)).unsafeCast<Double>()
-        val hiRem: Double = luaMod(hiU, p).unsafeCast<Double>()
-        val newLo: Double = luaPlus(LuaMath.floor(luaDiv(aLo, p)), luaMult(hiRem, invP)).unsafeCast<Double>()
-        val newHi: Int = toInt32(LuaMath.floor(luaDiv(hiU, p)))
+        val newHi: Int = aHi ushr s
+        val newLo: Double = luaMod((loInt ushr s) or (aHi shl luaMinus(32, s).unsafeCast<Int>()), TWO_32).unsafeCast<Double>()
         return makeLong(newLo, newHi)
     }
-    val p: Double = luaPow(2.0, luaMinus(s, 32)).unsafeCast<Double>()
-    return makeLong(LuaMath.floor(luaDiv(hiU, p)).unsafeCast<Double>(), 0)
+    val newLo: Double = luaMod(aHi ushr luaMinus(s, 32).unsafeCast<Int>(), TWO_32).unsafeCast<Double>()
+    return makeLong(newLo, 0)
 }
 
 @UsedFromCompilerGeneratedCode

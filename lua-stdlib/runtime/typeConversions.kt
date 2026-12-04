@@ -38,15 +38,12 @@ internal fun charToInt(c: Char): Int {
     }
     if (luaEq(len, 2)) {
         val b1 = LuaString.byte(s, 2)
-        return bitOr(bitShl(bitAnd(b0, 0x1F), 6), bitAnd(b1, 0x3F))
+        return ((b0 and 0x1F) shl 6) or (b1 and 0x3F)
     }
     if (luaEq(len, 3)) {
         val b1 = LuaString.byte(s, 2)
         val b2 = LuaString.byte(s, 3)
-        return bitOr(
-            bitShl(bitAnd(b0, 0x0F), 12),
-            bitOr(bitShl(bitAnd(b1, 0x3F), 6), bitAnd(b2, 0x3F)),
-        )
+        return ((b0 and 0x0F) shl 12) or ((b1 and 0x3F) shl 6) or (b2 and 0x3F)
     }
     return b0
 }
@@ -59,18 +56,18 @@ internal fun charToShort(c: Char): Short = intToShort(charToInt(c))
 
 @UsedFromCompilerGeneratedCode
 internal fun intToChar(code: Int): Char {
-    val c = bitAnd(code, 0xFFFF)
+    val c = code and 0xFFFF
     if (luaLt(c, 0x80)) {
         return LuaString.char(c).unsafeCast<Char>()
     }
     if (luaLt(c, 0x800)) {
-        val b0 = bitOr(0xC0, bitShr(c, 6))
-        val b1 = bitOr(0x80, bitAnd(c, 0x3F))
+        val b0 = 0xC0 or (c shr 6)
+        val b1 = 0x80 or (c and 0x3F)
         return luaConcat(LuaString.char(b0), LuaString.char(b1)).unsafeCast<Char>()
     }
-    val b0 = bitOr(0xE0, bitShr(c, 12))
-    val b1 = bitOr(0x80, bitAnd(bitShr(c, 6), 0x3F))
-    val b2 = bitOr(0x80, bitAnd(c, 0x3F))
+    val b0 = 0xE0 or (c shr 12)
+    val b1 = 0x80 or ((c shr 6) and 0x3F)
+    val b2 = 0x80 or (c and 0x3F)
     return luaConcat(luaConcat(LuaString.char(b0), LuaString.char(b1)), LuaString.char(b2)).unsafeCast<Char>()
 }
 

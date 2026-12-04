@@ -42,12 +42,29 @@ abstract class AbstractKotluaTest {
     @TempDir
     lateinit var tempDir: Path
 
+    protected val targetLuaVersion: String?
+        get() = System.getProperty("kotlua.test.luaVersion")?.takeIf { it.isNotBlank() }
+
+    private fun featureLinkArgs(): List<String> =
+        buildList {
+            fun prop(name: String, cliArg: String) {
+                System.getProperty("kotlua.test.$name")?.takeIf { it.isNotBlank() }?.let { add("$cliArg=$it") }
+            }
+            targetLuaVersion?.let { add("-Xlua-version=$it") }
+            prop("luaBitwise", "-Xlua-bitwise")
+            prop("luaInt64", "-Xlua-int64")
+            prop("luaFloorDivision", "-Xlua-floor-division")
+            prop("luaContinue", "-Xlua-continue")
+            prop("luaGoto", "-Xlua-goto")
+            prop("luaDedupNegativeZero", "-Xlua-dedup-negative-zero")
+        }
+
     protected val stdlibPath: String
         get() =
             System.getProperty("kotlua.test.stdlib")
                 ?: error(
                     "System property 'kotlua.test.stdlib' is not set. " +
-                        "Run via Gradle :lua-compiler:test or pass -Dkotlua.test.stdlib=...",
+                            "Run via Gradle :lua-compiler:test or pass -Dkotlua.test.stdlib=...",
                 )
 
     protected val nativeLuaExecutable: String?
@@ -61,6 +78,7 @@ abstract class AbstractKotluaTest {
     protected fun compileToLua(
         files: Map<String, String>,
         moduleName: String = "testModule",
+        extraLinkArgs: List<String> = emptyList(),
     ): String {
         val srcDir = tempDir.resolve("src").createDirectories()
         val classesDir = tempDir.resolve("classes").createDirectories()
@@ -89,19 +107,20 @@ abstract class AbstractKotluaTest {
                 ),
         )
 
+        val linkArgs = listOf(
+            "-Xinclude=${classesDir.absolutePathString()}",
+            "-libraries",
+            stdlibPath,
+            "-ir-output-name",
+            moduleName,
+            "-nopack",
+            "-ir-output-dir",
+            generatedDir.absolutePathString(),
+        )
+
         runCompiler(
             stageName = "link",
-            args =
-                arrayOf(
-                    "-Xinclude=${classesDir.absolutePathString()}",
-                    "-libraries",
-                    stdlibPath,
-                    "-ir-output-name",
-                    moduleName,
-                    "-nopack",
-                    "-ir-output-dir",
-                    generatedDir.absolutePathString(),
-                ),
+            args = (linkArgs + featureLinkArgs() + extraLinkArgs).toTypedArray(),
         )
 
         val luaFile =
@@ -117,20 +136,22 @@ abstract class AbstractKotluaTest {
     }
 
     protected fun evalLuaFunction(
-        kotlinCode: String,
-        functionName: String = "test",
-        vararg args: LuaValue,
-    ): Pair<LuaValue, String> = evalLuaFunction(mapOf("Test.kt" to kotlinCode), functionName, *args)
-
-    protected fun evalLuaFunction(
         files: Map<String, String>,
         functionName: String = "test",
         vararg args: LuaValue,
     ): Pair<LuaValue, String> {
         val luaCode = compileToLua(files)
+        return evalCompiledFunction(luaCode, functionName, *args) to luaCode
+    }
+
+    protected fun evalCompiledFunction(
+        luaCode: String,
+        functionName: String = "box",
+        vararg args: LuaValue,
+    ): LuaValue {
         val executable = nativeLuaExecutable
         if (executable != null) {
-            return evalOnNativeLua(executable, luaCode, functionName, args) to luaCode
+            return evalOnNativeLua(executable, luaCode, functionName, args)
         }
 
         val (globals, moduleExports) = loadLuaModule(luaCode)
@@ -142,13 +163,11 @@ abstract class AbstractKotluaTest {
             }
         assertFalse(fn.isnil(), "Function '$functionName' was not found in generated Lua:\n$luaCode")
 
-        val result =
-            try {
-                fn.invoke(args).arg1()
-            } catch (e: Throwable) {
-                fail("Runtime error calling '$functionName': ${e.message}\n\nGenerated Lua:\n$luaCode", e)
-            }
-        return result to luaCode
+        return try {
+            fn.invoke(args).arg1()
+        } catch (e: Throwable) {
+            fail("Runtime error calling '$functionName': ${e.message}\n\nGenerated Lua:\n$luaCode", e)
+        }
     }
 
     private fun evalOnNativeLua(

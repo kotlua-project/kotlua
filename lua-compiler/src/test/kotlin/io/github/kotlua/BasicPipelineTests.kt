@@ -24,7 +24,7 @@ import org.luaj.vm2.LuaValue
 class BasicPipelineTests : AbstractKotluaTest() {
     @Test
     fun `arithmetic and unary operations compute expected values in Lua`() {
-        val code =
+        val code = compileToLua(
             """
             fun test(a: Int, b: Int): Int {
                 val sum = a + b
@@ -34,15 +34,16 @@ class BasicPipelineTests : AbstractKotluaTest() {
                 return neg + (+10)
             }
             """.trimIndent()
+        )
 
         // ((10 + 5) - 3) * 2 = 24 -> -24 + 10 = -14
-        val (result, _) = evalLuaFunction(code, "test", LuaValue.valueOf(10), LuaValue.valueOf(5))
+        val result = evalCompiledFunction(code, "test", LuaValue.valueOf(10), LuaValue.valueOf(5))
         assertEquals(-14, result.toint())
     }
 
     @Test
     fun `boolean logic and comparisons evaluate properly`() {
-        val code =
+        val code = compileToLua(
             """
             fun test(a: Int, b: Int): Boolean {
                 val cmp = (a < b) && (a <= 5) && (b >= 10) && (a != b)
@@ -50,17 +51,18 @@ class BasicPipelineTests : AbstractKotluaTest() {
                 return !(!cmp) && eq
             }
             """.trimIndent()
+        )
 
-        val (resTrue, _) = evalLuaFunction(code, "test", LuaValue.valueOf(5), LuaValue.valueOf(10))
+        val resTrue = evalCompiledFunction(code, "test", LuaValue.valueOf(5), LuaValue.valueOf(10))
         assertTrue(resTrue.toboolean())
 
-        val (resFalse, _) = evalLuaFunction(code, "test", LuaValue.valueOf(6), LuaValue.valueOf(10))
+        val resFalse = evalCompiledFunction(code, "test", LuaValue.valueOf(6), LuaValue.valueOf(10))
         assertFalse(resFalse.toboolean())
     }
 
     @Test
     fun `local variables, reassignment, and nested local functions work`() {
-        val code =
+        val code = compileToLua(
             """
             fun test(x: Int): Int {
                 var acc = x
@@ -71,8 +73,9 @@ class BasicPipelineTests : AbstractKotluaTest() {
                 return acc
             }
             """.trimIndent()
+        )
 
-        val (result, _) = evalLuaFunction(code, "test", LuaValue.valueOf(4))
+        val result = evalCompiledFunction(code, "test", LuaValue.valueOf(4))
         assertEquals(10, result.toint())
     }
 

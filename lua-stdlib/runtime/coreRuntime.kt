@@ -313,11 +313,14 @@ internal fun luaMainArgs(): Array<String> {
     return Array(tbl, count, true)
 }
 
+@LuaImport(code = "table.unpack or unpack")
+private external fun unpackImpl(list: dynamic, i: Int, j: Int): dynamic
+
 @UsedFromCompilerGeneratedCode
 internal fun luaUnpack(arr: Array<*>): dynamic {
     val storage: dynamic = arr.storage
     val size: Int = arr.size
-    return lua("unpack(storage, 1, size)")
+    return unpackImpl(storage, 1, size)
 }
 
 @UsedFromCompilerGeneratedCode

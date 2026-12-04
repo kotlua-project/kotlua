@@ -487,7 +487,9 @@ public actual fun round(x: Double): Double {
     val diff = x - f
     if (diff < 0.5) return f
     if (diff > 0.5) return ceil(x)
-    if (luaMod(f, 2.0) == 0.0) return f
+    if (luaEq(luaMod(f, 2.0), 0.0)) {
+        return f
+    }
     val res = f + 1.0
     return if (res == 0.0 && x < 0.0) NEG_ZERO else res
 }

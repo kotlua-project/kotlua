@@ -110,6 +110,9 @@ data class LuaLanguageFeatures(
         require(maxUpvalues > 0) { "maxUpvalues must be positive, got $maxUpvalues" }
     }
 
+    val hasNativeBitwiseOperators: Boolean
+        get() = bitwiseMode == LuaBitwiseMode.NATIVE_64
+
     companion object {
         const val serialVersionUID: Long = 1L
 

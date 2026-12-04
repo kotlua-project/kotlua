@@ -54,6 +54,8 @@ class NumberOperatorCallsTransformer(
                 irBuiltIns.doubleClass,
             )
 
+        val bitwiseSymbols = symbols.bitwiseSymbols.getValue(context.luaLanguageFeatures.bitwiseMode)
+
         for (klass in integralClasses + floatingClasses) {
             val isFloating = klass in floatingClasses
             for (fn in klass.owner.functions) {
@@ -117,31 +119,31 @@ class NumberOperatorCallsTransformer(
                     }
 
                     OperatorNameConventions.AND if klass == irBuiltIns.intClass && paramCount == 2 -> {
-                        add(fn.symbol, symbols.luaBitAnd)
+                        add(fn.symbol, bitwiseSymbols.bitAnd)
                     }
 
                     OperatorNameConventions.OR if klass == irBuiltIns.intClass && paramCount == 2 -> {
-                        add(fn.symbol, symbols.luaBitOr)
+                        add(fn.symbol, bitwiseSymbols.bitOr)
                     }
 
                     OperatorNameConventions.XOR if klass == irBuiltIns.intClass && paramCount == 2 -> {
-                        add(fn.symbol, symbols.luaBitXor)
+                        add(fn.symbol, bitwiseSymbols.bitXor)
                     }
 
                     OperatorNameConventions.SHL if klass == irBuiltIns.intClass && paramCount == 2 -> {
-                        add(fn.symbol, symbols.luaBitShl)
+                        add(fn.symbol, bitwiseSymbols.bitShl)
                     }
 
                     OperatorNameConventions.SHR if klass == irBuiltIns.intClass && paramCount == 2 -> {
-                        add(fn.symbol, symbols.luaBitShr)
+                        add(fn.symbol, bitwiseSymbols.bitShr)
                     }
 
                     OperatorNameConventions.USHR if klass == irBuiltIns.intClass && paramCount == 2 -> {
-                        add(fn.symbol, symbols.luaBitUshr)
+                        add(fn.symbol, bitwiseSymbols.bitUshr)
                     }
 
                     OperatorNameConventions.INV if klass == irBuiltIns.intClass && paramCount == 1 -> {
-                        add(fn.symbol, symbols.luaBitNot)
+                        add(fn.symbol, bitwiseSymbols.bitNot)
                     }
 
                     OperatorNameConventions.RANGE_TO if paramCount == 2 -> {

@@ -206,7 +206,10 @@ public actual fun Float.Companion.fromBits(bits: Int): Float {
 public actual fun Int.countOneBits(): Int {
     var x = this - ((this ushr 1) and 0x55555555)
     x = (x and 0x33333333) + ((x ushr 2) and 0x33333333)
-    return (((x + (x ushr 4)) and 0x0F0F0F0F) * 0x01010101) ushr 24
+    x = (x + (x ushr 4)) and 0x0F0F0F0F
+    x += x ushr 8
+    x += x ushr 16
+    return x and 0x3F
 }
 
 /**

@@ -15,6 +15,7 @@
  */
 package io.github.kotlua.ir
 
+import io.github.kotlua.cli.compiler.LuaBitwiseMode
 import io.github.kotlua.name.LuaStandardClassIds
 import org.jetbrains.kotlin.backend.common.ir.BackendKlibSymbols
 import org.jetbrains.kotlin.builtins.PrimitiveType
@@ -135,14 +136,6 @@ class BackendLuaSymbols(
     val luaRem: IrSimpleFunctionSymbol by LuaCallableIds.rem.functionSymbol()
 
     val ensureNotNull: IrSimpleFunctionSymbol by CallableIds.ensureNotNull.functionSymbol()
-
-    val luaBitAnd: IrSimpleFunctionSymbol by LuaCallableIds.bitAnd.functionSymbol()
-    val luaBitOr: IrSimpleFunctionSymbol by LuaCallableIds.bitOr.functionSymbol()
-    val luaBitXor: IrSimpleFunctionSymbol by LuaCallableIds.bitXor.functionSymbol()
-    val luaBitNot: IrSimpleFunctionSymbol by LuaCallableIds.bitNot.functionSymbol()
-    val luaBitShl: IrSimpleFunctionSymbol by LuaCallableIds.bitShl.functionSymbol()
-    val luaBitShr: IrSimpleFunctionSymbol by LuaCallableIds.bitShr.functionSymbol()
-    val luaBitUshr: IrSimpleFunctionSymbol by LuaCallableIds.bitUshr.functionSymbol()
 
     val luaDefineClass: IrSimpleFunctionSymbol by LuaCallableIds.defineClass.functionSymbol()
 
@@ -269,6 +262,46 @@ class BackendLuaSymbols(
         override val getKClassFromExpression: IrSimpleFunctionSymbol by LuaReflectionCallableIds.getKClassFromExpression.functionSymbol()
         override val kTypeClass: IrClassSymbol = StandardClassIds.KType.classSymbol()
     }
+
+    // runtime-specific bitwise symbols
+    inner class LuaBitwiseSymbols internal constructor(
+        private val packageFqName: FqName,
+    ) {
+        private fun String.callable() = CallableId(packageFqName, Name.identifier(this))
+
+        val bitAnd: IrSimpleFunctionSymbol by "bitAnd".callable().functionSymbol()
+        val bitOr: IrSimpleFunctionSymbol by "bitOr".callable().functionSymbol()
+        val bitXor: IrSimpleFunctionSymbol by "bitXor".callable().functionSymbol()
+        val bitNot: IrSimpleFunctionSymbol by "bitNot".callable().functionSymbol()
+        val bitShl: IrSimpleFunctionSymbol by "bitShl".callable().functionSymbol()
+        val bitShr: IrSimpleFunctionSymbol by "bitShr".callable().functionSymbol()
+        val bitUshr: IrSimpleFunctionSymbol by "bitUshr".callable().functionSymbol()
+    }
+
+    val bitwiseSymbols: Map<LuaBitwiseMode, LuaBitwiseSymbols> =
+        LuaBitwiseMode.entries.associateWith { mode ->
+            val subpackage =
+                when (mode) {
+                    LuaBitwiseMode.POLYFILL -> "polyfill"
+                    LuaBitwiseMode.BIT_LIB -> "bitlib"
+                    LuaBitwiseMode.BIT32_LIB -> "bit32"
+                    LuaBitwiseMode.NATIVE_64 -> "native64"
+                }
+            LuaBitwiseSymbols(
+                LuaStandardClassIds.BASE_LUA_INTERNAL_PACKAGE
+                    .child(Name.identifier("bitwise"))
+                    .child(Name.identifier(subpackage)),
+            )
+        }
+
+    // Lua 5.4 bitwise intrinsics
+    val luaBitwiseAnd: IrSimpleFunctionSymbol by LuaCallableIds.luaBitwiseAnd.functionSymbol()
+    val luaBitwiseOr: IrSimpleFunctionSymbol by LuaCallableIds.luaBitwiseOr.functionSymbol()
+    val luaBitwiseXor: IrSimpleFunctionSymbol by LuaCallableIds.luaBitwiseXor.functionSymbol()
+    val luaBitwiseNot: IrSimpleFunctionSymbol by LuaCallableIds.luaBitwiseNot.functionSymbol()
+    val luaShiftLeft: IrSimpleFunctionSymbol by LuaCallableIds.luaShiftLeft.functionSymbol()
+    val luaShiftRight: IrSimpleFunctionSymbol by LuaCallableIds.luaShiftRight.functionSymbol()
+    val luaFloorDiv: IrSimpleFunctionSymbol by LuaCallableIds.luaFloorDiv.functionSymbol()
 
     val reflectionSymbols: ReflectionSymbols = LuaReflectionSymbols()
     val primitiveClassesObject: IrClassSymbol = LuaClassIds.PrimitiveClasses.classSymbol()
@@ -491,6 +524,14 @@ private object LuaCallableIds {
     val longShiftRight = "longShiftRight".luaCallableId
     val longShiftRightUnsigned = "longShiftRightUnsigned".luaCallableId
     val longRangeToLong = "longRangeToLong".luaCallableId
+
+    val luaBitwiseAnd = "luaBitwiseAnd".luaCallableId
+    val luaBitwiseOr = "luaBitwiseOr".luaCallableId
+    val luaBitwiseXor = "luaBitwiseXor".luaCallableId
+    val luaBitwiseNot = "luaBitwiseNot".luaCallableId
+    val luaShiftLeft = "luaShiftLeft".luaCallableId
+    val luaShiftRight = "luaShiftRight".luaCallableId
+    val luaFloorDiv = "luaFloorDiv".luaCallableId
 
     val getContinuation = "getContinuation".luaCallableId
     val returnIfSuspended = "returnIfSuspended".luaCallableId

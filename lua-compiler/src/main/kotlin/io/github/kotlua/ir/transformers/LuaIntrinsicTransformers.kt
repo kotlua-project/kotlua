@@ -24,6 +24,7 @@ import io.github.kotlua.ast.LuaName
 import io.github.kotlua.ast.LuaStatement
 import io.github.kotlua.ast.LuaUnaryOperator
 import io.github.kotlua.ast.scope.LuaFunctionScope
+import io.github.kotlua.cli.compiler.LuaLanguageFeatures
 import io.github.kotlua.ir.LuaIrBackendContext
 import io.github.kotlua.ir.utils.LuaGenerationContext
 import org.jetbrains.kotlin.backend.common.compilationException
@@ -36,6 +37,7 @@ import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.classOrNull
+import org.jetbrains.kotlin.ir.util.irError
 
 private typealias LuaIrCallTransformer<T, R> = (T, context: LuaGenerationContext) -> R
 private typealias LuaIrExpressionCallTransformer<T> = LuaIrCallTransformer<T, LuaExpression>
@@ -47,7 +49,7 @@ abstract class LuaIntrinsicTransformers<in T, R> {
 }
 
 class LuaExpressionIntrinsicTransformers(
-    backendContext: LuaIrBackendContext,
+    val backendContext: LuaIrBackendContext,
 ) : LuaIntrinsicTransformers<IrFunctionAccessExpression, LuaExpression>() {
     override val transformers: Map<IrSymbol, LuaIrExpressionCallTransformer<IrFunctionAccessExpression>>
 
@@ -77,6 +79,14 @@ class LuaExpressionIntrinsicTransformers(
 
                 binOp(symbols.luaConcat, LuaBinaryOperator.Concat)
                 prefixOp(symbols.luaLength, LuaUnaryOperator.Length)
+
+                binOp(symbols.luaBitwiseAnd, LuaBinaryOperator.BitAnd, LuaLanguageFeatures::hasNativeBitwiseOperators)
+                binOp(symbols.luaBitwiseOr, LuaBinaryOperator.BitOr, LuaLanguageFeatures::hasNativeBitwiseOperators)
+                binOp(symbols.luaBitwiseXor, LuaBinaryOperator.BitXor, LuaLanguageFeatures::hasNativeBitwiseOperators)
+                prefixOp(symbols.luaBitwiseNot, LuaUnaryOperator.BitNot, LuaLanguageFeatures::hasNativeBitwiseOperators)
+                binOp(symbols.luaShiftLeft, LuaBinaryOperator.ShiftLeft, LuaLanguageFeatures::hasNativeBitwiseOperators)
+                binOp(symbols.luaShiftRight, LuaBinaryOperator.ShiftRight, LuaLanguageFeatures::hasNativeBitwiseOperators)
+                binOp(symbols.luaFloorDiv, LuaBinaryOperator.FloorDivide, LuaLanguageFeatures::hasFloorDivision)
 
                 put(symbols.luaEmptyTable) { _, _ ->
                     LuaExpression.TableConstructor(emptyList())
@@ -183,6 +193,40 @@ class LuaExpressionIntrinsicTransformers(
     @Suppress("UNCHECKED_CAST")
     operator fun get(symbol: IrConstructorSymbol): LuaIrCallTransformer<IrConstructorCall, LuaExpression>? =
         transformers[symbol] as LuaIrCallTransformer<IrConstructorCall, LuaExpression>?
+
+    private fun <T : IrFunctionAccessExpression> LuaIntrinsicMap<T, LuaExpression>.binOp(
+        function: IrSimpleFunctionSymbol,
+        op: LuaBinaryOperator,
+        isAvailable: (LuaLanguageFeatures) -> Boolean = { true }
+    ) {
+        put(function) { call: T, context ->
+            val features = backendContext.luaLanguageFeatures
+            if (!isAvailable(features)) {
+                irError("Lua binary operator '$op' (${function.owner.name}) is not supported for $features") {
+                    withIrEntry("call", call)
+                }
+            }
+            val args = translateAllArguments(call, context)
+            LuaExpression.BinaryOp(args[0], op, args[1])
+        }
+    }
+
+    private fun <T : IrFunctionAccessExpression> LuaIntrinsicMap<T, LuaExpression>.prefixOp(
+        function: IrSimpleFunctionSymbol,
+        op: LuaUnaryOperator,
+        isAvailable: (LuaLanguageFeatures) -> Boolean = { true }
+    ) {
+        put(function) { call: T, context ->
+            val features = backendContext.luaLanguageFeatures
+            if (!isAvailable(features)) {
+                irError("Lua prefix operator '$op' (${function.owner.name}) is not supported for $features") {
+                    withIrEntry("call", call)
+                }
+            }
+            val args = translateAllArguments(call, context)
+            LuaExpression.UnaryOp(op, args[0])
+        }
+    }
 }
 
 class LuaStatementIntrinsicTransformers(
@@ -248,20 +292,6 @@ private fun <T, R> LuaIntrinsicMap<T, R>.addIfNotNull(
     t: LuaIrCallTransformer<T, R>,
 ) {
     if (symbol != null) put(symbol, t)
-}
-
-private fun <T : IrFunctionAccessExpression> LuaIntrinsicMap<T, LuaExpression>.binOp(
-    function: IrSimpleFunctionSymbol,
-    op: LuaBinaryOperator,
-) {
-    withTranslatedArgs(function) { LuaExpression.BinaryOp(it[0], op, it[1]) }
-}
-
-private fun <T : IrFunctionAccessExpression> LuaIntrinsicMap<T, LuaExpression>.prefixOp(
-    function: IrSimpleFunctionSymbol,
-    op: LuaUnaryOperator,
-) {
-    withTranslatedArgs(function) { LuaExpression.UnaryOp(op, it[0]) }
 }
 
 private inline fun <T : IrFunctionAccessExpression, R> LuaIntrinsicMap<T, R>.withTranslatedArgs(

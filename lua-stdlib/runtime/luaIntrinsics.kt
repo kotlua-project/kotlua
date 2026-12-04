@@ -153,3 +153,31 @@ internal fun luaPackToTable(value: Any?): Any?
 @LuaIntrinsic
 @UsedFromCompilerGeneratedCode
 internal fun luaPCall(fn: () -> Any?): Triple<Boolean, Any?, Any?>
+
+@LuaIntrinsic
+@UsedFromCompilerGeneratedCode
+internal fun luaBitwiseAnd(a: Any?, b: Any?): Any?
+
+@LuaIntrinsic
+@UsedFromCompilerGeneratedCode
+internal fun luaBitwiseOr(a: Any?, b: Any?): Any?
+
+@LuaIntrinsic
+@UsedFromCompilerGeneratedCode
+internal fun luaBitwiseXor(a: Any?, b: Any?): Any?
+
+@LuaIntrinsic
+@UsedFromCompilerGeneratedCode
+internal fun luaBitwiseNot(a: Any?): Any?
+
+@LuaIntrinsic
+@UsedFromCompilerGeneratedCode
+internal fun luaShiftLeft(a: Any?, b: Any?): Any?
+
+@LuaIntrinsic
+@UsedFromCompilerGeneratedCode
+internal fun luaShiftRight(a: Any?, b: Any?): Any?
+
+@LuaIntrinsic
+@UsedFromCompilerGeneratedCode
+internal fun luaFloorDiv(a: Any?, b: Any?): Any?

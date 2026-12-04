@@ -584,13 +584,8 @@ class CoroutinesBoxTest : AbstractKotluaTest() {
                 fun getResult(): String = result
                 """.trimIndent(),
             )
-        val (_, exports) = loadLuaModule(luaCode)
-        val wrapper = exports.get("mainWrapper")
-        if (!wrapper.isnil()) {
-            wrapper.call()
-            val res = exports.get("getResult").call().tojstring()
-            assertEquals("OK", res)
-        }
+        val res = evalCompiledFunction(luaCode, "getResult")
+        assertEquals("OK", res.tojstring())
     }
 
     @Test
