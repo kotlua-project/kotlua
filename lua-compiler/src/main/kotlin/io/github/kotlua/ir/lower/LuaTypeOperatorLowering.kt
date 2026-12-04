@@ -104,6 +104,9 @@ class LuaTypeOperatorLowering(
     private val litNull: IrExpression
         get() = IrConstImpl.constNull(UNDEFINED_OFFSET, UNDEFINED_OFFSET, irBuiltIns.nothingNType)
 
+    private val isLongSymbol =
+        symbols.int64Symbols.getValue(context.luaLanguageFeatures.integer64Mode).isLong
+
     override fun lower(
         irBody: IrBody,
         container: IrDeclaration,
@@ -497,14 +500,18 @@ class LuaTypeOperatorLowering(
                         }
 
                         toType.isLong() -> {
-                            buildUnaryCall(symbols.luaIsLong, argument())
+                            buildUnaryCall(isLongSymbol, argument())
                         }
 
                         toType.isNumber() -> {
-                            buildOrOr(
-                                buildIsTypeOf(argument(), "number"),
-                                buildUnaryCall(symbols.luaIsLong, argument()),
-                            )
+                            if (context.luaLanguageFeatures.hasNativeInt64) {
+                                buildIsTypeOf(argument(), "number")
+                            } else {
+                                buildOrOr(
+                                    buildIsTypeOf(argument(), "number"),
+                                    buildUnaryCall(isLongSymbol, argument()),
+                                )
+                            }
                         }
 
                         toType.isInt() -> {
@@ -568,11 +575,16 @@ class LuaTypeOperatorLowering(
                     toType: IrType,
                 ): IrExpression {
                     val isNum = buildIsTypeOf(argument(), "number")
-                    val isLong = buildUnaryCall(symbols.luaIsLong, argument())
                     val isStr = buildIsTypeOf(argument(), "string")
                     val isBool = buildIsTypeOf(argument(), "boolean")
                     val isInst = buildIsInstance(argument(), toType)
-                    return buildOrOr(buildOrOr(isNum, isLong), buildOrOr(buildOrOr(isStr, isBool), isInst))
+                    val numOrLong =
+                        if (context.luaLanguageFeatures.hasNativeInt64) {
+                            isNum
+                        } else {
+                            buildOrOr(isNum, buildUnaryCall(isLongSymbol, argument()))
+                        }
+                    return buildOrOr(numOrLong, buildOrOr(buildOrOr(isStr, isBool), isInst))
                 }
 
                 private fun buildIsChar(argument: () -> IrExpression): IrExpression {

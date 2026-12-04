@@ -21,7 +21,7 @@ internal fun toString(o: Any?): String {
         return "null"
     }
     if (isTypeOf(o, "table")) {
-        if (isLong(o)) return longToString(o.unsafeCast<Long>())
+        if (isBoxedLong(o)) return int64ToString(o.unsafeCast<Long>())
         val mt: dynamic = luaGetMetatable(o)
         val t = o.asDynamic()
         if (luaNeq(mt, null) && luaNeq(mt.__types, null) && luaNeq(t.toString_k, null)) {
@@ -55,8 +55,8 @@ internal fun equals(
         return true
     }
     if (isTypeOf(obj1, "table")) {
-        if (isLong(obj1)) {
-            return isLong(obj2) && longEquals(obj1.unsafeCast<Long>(), obj2.unsafeCast<Long>())
+        if (isBoxedLong(obj1)) {
+            return isBoxedLong(obj2) && int64Equals(obj1.unsafeCast<Long>(), obj2.unsafeCast<Long>())
         }
         val mt: dynamic = luaGetMetatable(obj1)
         val t = obj1.asDynamic()
@@ -86,6 +86,9 @@ internal fun anyHashCode(o: Any?): Int {
         if (luaEq(luaMod(o, 1), 0) && luaGte(o, -2147483648.0) && luaLte(o, 2147483647.0)) {
             return o.unsafeCast<Int>()
         }
+        if (isNativeLong(o) && luaNeq(luaPlus(o, 0.0), o)) {
+            return int64HashCode(o.unsafeCast<Long>())
+        }
         return lua(
             """
             (function()
@@ -114,7 +117,7 @@ internal fun anyHashCode(o: Any?): Int {
             """
         )
     }
-    if (isLong(o)) return longHashCode(o.unsafeCast<Long>())
+    if (isBoxedLong(o)) return int64HashCode(o.unsafeCast<Long>())
     if (luaEq(objectHashCodes, null)) {
         objectHashCodes = lua("setmetatable({}, { __mode = 'k' })")
         nextObjectHashCode = 1
@@ -173,8 +176,8 @@ internal fun compareTo(
         }
         return if (luaEq(a, true)) 1 else -1
     }
-    if (isLong(a) && isLong(b)) {
-        return longCompare(a.unsafeCast<Long>(), b.unsafeCast<Long>())
+    if (isBoxedLong(a) && isBoxedLong(b)) {
+        return int64Compare(a.unsafeCast<Long>(), b.unsafeCast<Long>())
     }
     if (isTypeOf(a, "table")) {
         val mt: dynamic = luaGetMetatable(a)
@@ -200,6 +203,10 @@ internal fun hashCode(o: Any?): Int {
     }
     return anyHashCode(o)
 }
+
+@UsedFromCompilerGeneratedCode
+internal fun longRangeToLong(start: Long, endInclusive: Long): LongRange =
+    LongRange(start, endInclusive)
 
 @UsedFromCompilerGeneratedCode
 internal fun intDiv(a: Int, b: Int): Int {

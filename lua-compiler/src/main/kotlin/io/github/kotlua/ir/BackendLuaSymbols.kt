@@ -16,6 +16,7 @@
 package io.github.kotlua.ir
 
 import io.github.kotlua.cli.compiler.LuaBitwiseMode
+import io.github.kotlua.cli.compiler.LuaInteger64Mode
 import io.github.kotlua.name.LuaStandardClassIds
 import org.jetbrains.kotlin.backend.common.ir.BackendKlibSymbols
 import org.jetbrains.kotlin.builtins.PrimitiveType
@@ -34,6 +35,7 @@ import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.hasShape
 import org.jetbrains.kotlin.name.*
 
+@Suppress("RedundantInnerClassModifier")
 class BackendLuaSymbols(
     irBuiltIns: IrBuiltIns,
     private val stageController: StageController,
@@ -205,46 +207,6 @@ class BackendLuaSymbols(
     val luaBoolOr: IrSimpleFunctionSymbol by LuaCallableIds.boolOr.functionSymbol()
     val luaBoolXor: IrSimpleFunctionSymbol by LuaCallableIds.boolXor.functionSymbol()
 
-    val luaIsLong: IrSimpleFunctionSymbol by LuaCallableIds.isLong.functionSymbol()
-    val luaLongFromTwoInts: IrSimpleFunctionSymbol by LuaCallableIds.longFromTwoInts.functionSymbol()
-    val luaLongFromInt: IrSimpleFunctionSymbol by LuaCallableIds.longFromInt.functionSymbol()
-    val luaCharToLong: IrSimpleFunctionSymbol by LuaCallableIds.charToLong.functionSymbol()
-    val luaNumberToLong: IrSimpleFunctionSymbol by LuaCallableIds.numberToLong.functionSymbol()
-    val luaLongToInt: IrSimpleFunctionSymbol by LuaCallableIds.longToInt.functionSymbol()
-    val luaLongToByte: IrSimpleFunctionSymbol by LuaCallableIds.longToByte.functionSymbol()
-    val luaLongToShort: IrSimpleFunctionSymbol by LuaCallableIds.longToShort.functionSymbol()
-    val luaLongToChar: IrSimpleFunctionSymbol by LuaCallableIds.longToChar.functionSymbol()
-    val luaLongToNumber: IrSimpleFunctionSymbol by LuaCallableIds.longToNumber.functionSymbol()
-
-    val luaDynamicNumberToByte: IrSimpleFunctionSymbol by LuaCallableIds.dynamicNumberToByte.functionSymbol()
-    val luaDynamicNumberToShort: IrSimpleFunctionSymbol by LuaCallableIds.dynamicNumberToShort.functionSymbol()
-    val luaDynamicNumberToInt: IrSimpleFunctionSymbol by LuaCallableIds.dynamicNumberToInt.functionSymbol()
-    val luaDynamicNumberToLong: IrSimpleFunctionSymbol by LuaCallableIds.dynamicNumberToLong.functionSymbol()
-    val luaDynamicNumberToDouble: IrSimpleFunctionSymbol by LuaCallableIds.dynamicNumberToDouble.functionSymbol()
-    val luaDynamicNumberToChar: IrSimpleFunctionSymbol by LuaCallableIds.dynamicNumberToChar.functionSymbol()
-
-    val luaLongEquals: IrSimpleFunctionSymbol by LuaCallableIds.longEquals.functionSymbol()
-    val luaLongCompare: IrSimpleFunctionSymbol by LuaCallableIds.longCompare.functionSymbol()
-    val luaLongLt: IrSimpleFunctionSymbol by LuaCallableIds.longLt.functionSymbol()
-    val luaLongLte: IrSimpleFunctionSymbol by LuaCallableIds.longLte.functionSymbol()
-    val luaLongGt: IrSimpleFunctionSymbol by LuaCallableIds.longGt.functionSymbol()
-    val luaLongGte: IrSimpleFunctionSymbol by LuaCallableIds.longGte.functionSymbol()
-
-    val luaLongNegate: IrSimpleFunctionSymbol by LuaCallableIds.longNegate.functionSymbol()
-    val luaLongInc: IrSimpleFunctionSymbol by LuaCallableIds.longInc.functionSymbol()
-    val luaLongDec: IrSimpleFunctionSymbol by LuaCallableIds.longDec.functionSymbol()
-    val luaLongAdd: IrSimpleFunctionSymbol by LuaCallableIds.longAdd.functionSymbol()
-    val luaLongSubtract: IrSimpleFunctionSymbol by LuaCallableIds.longSubtract.functionSymbol()
-    val luaLongMultiply: IrSimpleFunctionSymbol by LuaCallableIds.longMultiply.functionSymbol()
-    val luaLongDivide: IrSimpleFunctionSymbol by LuaCallableIds.longDivide.functionSymbol()
-    val luaLongModulo: IrSimpleFunctionSymbol by LuaCallableIds.longModulo.functionSymbol()
-    val luaLongAnd: IrSimpleFunctionSymbol by LuaCallableIds.longAnd.functionSymbol()
-    val luaLongOr: IrSimpleFunctionSymbol by LuaCallableIds.longOr.functionSymbol()
-    val luaLongXor: IrSimpleFunctionSymbol by LuaCallableIds.longXor.functionSymbol()
-    val luaLongInv: IrSimpleFunctionSymbol by LuaCallableIds.longInv.functionSymbol()
-    val luaLongShiftLeft: IrSimpleFunctionSymbol by LuaCallableIds.longShiftLeft.functionSymbol()
-    val luaLongShiftRight: IrSimpleFunctionSymbol by LuaCallableIds.longShiftRight.functionSymbol()
-    val luaLongShiftRightUnsigned: IrSimpleFunctionSymbol by LuaCallableIds.longShiftRightUnsigned.functionSymbol()
     val luaLongRangeToLong: IrSimpleFunctionSymbol by LuaCallableIds.longRangeToLong.functionSymbol()
 
     internal inner class LuaReflectionSymbols : ReflectionSymbols {
@@ -265,33 +227,27 @@ class BackendLuaSymbols(
 
     // runtime-specific bitwise symbols
     inner class LuaBitwiseSymbols internal constructor(
-        private val packageFqName: FqName,
+        callableIds: LuaBitwiseCallableIds,
     ) {
-        private fun String.callable() = CallableId(packageFqName, Name.identifier(this))
-
-        val bitAnd: IrSimpleFunctionSymbol by "bitAnd".callable().functionSymbol()
-        val bitOr: IrSimpleFunctionSymbol by "bitOr".callable().functionSymbol()
-        val bitXor: IrSimpleFunctionSymbol by "bitXor".callable().functionSymbol()
-        val bitNot: IrSimpleFunctionSymbol by "bitNot".callable().functionSymbol()
-        val bitShl: IrSimpleFunctionSymbol by "bitShl".callable().functionSymbol()
-        val bitShr: IrSimpleFunctionSymbol by "bitShr".callable().functionSymbol()
-        val bitUshr: IrSimpleFunctionSymbol by "bitUshr".callable().functionSymbol()
+        val bitAnd: IrSimpleFunctionSymbol by callableIds.bitAnd.functionSymbol()
+        val bitOr: IrSimpleFunctionSymbol by callableIds.bitOr.functionSymbol()
+        val bitXor: IrSimpleFunctionSymbol by callableIds.bitXor.functionSymbol()
+        val bitNot: IrSimpleFunctionSymbol by callableIds.bitNot.functionSymbol()
+        val bitShl: IrSimpleFunctionSymbol by callableIds.bitShl.functionSymbol()
+        val bitShr: IrSimpleFunctionSymbol by callableIds.bitShr.functionSymbol()
+        val bitUshr: IrSimpleFunctionSymbol by callableIds.bitUshr.functionSymbol()
     }
 
     val bitwiseSymbols: Map<LuaBitwiseMode, LuaBitwiseSymbols> =
         LuaBitwiseMode.entries.associateWith { mode ->
-            val subpackage =
+            val callableIds =
                 when (mode) {
-                    LuaBitwiseMode.POLYFILL -> "polyfill"
-                    LuaBitwiseMode.BIT_LIB -> "bitlib"
-                    LuaBitwiseMode.BIT32_LIB -> "bit32"
-                    LuaBitwiseMode.NATIVE_64 -> "native64"
+                    LuaBitwiseMode.POLYFILL -> LuaBitwiseCallableIds.Polyfill
+                    LuaBitwiseMode.BIT_LIB -> LuaBitwiseCallableIds.BitLib
+                    LuaBitwiseMode.BIT32_LIB -> LuaBitwiseCallableIds.Bit32Lib
+                    LuaBitwiseMode.NATIVE_64 -> LuaBitwiseCallableIds.Native64
                 }
-            LuaBitwiseSymbols(
-                LuaStandardClassIds.BASE_LUA_INTERNAL_PACKAGE
-                    .child(Name.identifier("bitwise"))
-                    .child(Name.identifier(subpackage)),
-            )
+            LuaBitwiseSymbols(callableIds)
         }
 
     // Lua 5.4 bitwise intrinsics
@@ -303,6 +259,71 @@ class BackendLuaSymbols(
     val luaShiftRight: IrSimpleFunctionSymbol by LuaCallableIds.luaShiftRight.functionSymbol()
     val luaFloorDiv: IrSimpleFunctionSymbol by LuaCallableIds.luaFloorDiv.functionSymbol()
 
+    val isBoxedLong: IrSimpleFunctionSymbol by LuaCallableIds.isBoxedLong.functionSymbol()
+    val isNativeLong: IrSimpleFunctionSymbol by LuaCallableIds.isNativeLong.functionSymbol()
+    val int64ToString: IrSimpleFunctionSymbol by LuaCallableIds.int64ToString.functionSymbol()
+    val int64Equals: IrSimpleFunctionSymbol by LuaCallableIds.int64Equals.functionSymbol()
+    val int64HashCode: IrSimpleFunctionSymbol by LuaCallableIds.int64HashCode.functionSymbol()
+    val int64Compare: IrSimpleFunctionSymbol by LuaCallableIds.int64Compare.functionSymbol()
+
+    inner class LuaInt64Symbols internal constructor(
+        callableIds: LuaInt64CallableIds,
+    ) {
+        val isLong: IrSimpleFunctionSymbol by callableIds.isLong.functionSymbol()
+        val longFromInt: IrSimpleFunctionSymbol by callableIds.longFromInt.functionSymbol()
+        val charToLong: IrSimpleFunctionSymbol by callableIds.charToLong.functionSymbol()
+        val numberToLong: IrSimpleFunctionSymbol by callableIds.numberToLong.functionSymbol()
+        val longToInt: IrSimpleFunctionSymbol by callableIds.longToInt.functionSymbol()
+        val longToByte: IrSimpleFunctionSymbol by callableIds.longToByte.functionSymbol()
+        val longToShort: IrSimpleFunctionSymbol by callableIds.longToShort.functionSymbol()
+        val longToChar: IrSimpleFunctionSymbol by callableIds.longToChar.functionSymbol()
+        val longToNumber: IrSimpleFunctionSymbol by callableIds.longToNumber.functionSymbol()
+
+        val dynamicNumberToByte: IrSimpleFunctionSymbol by callableIds.dynamicNumberToByte.functionSymbol()
+        val dynamicNumberToShort: IrSimpleFunctionSymbol by callableIds.dynamicNumberToShort.functionSymbol()
+        val dynamicNumberToInt: IrSimpleFunctionSymbol by callableIds.dynamicNumberToInt.functionSymbol()
+        val dynamicNumberToLong: IrSimpleFunctionSymbol by callableIds.dynamicNumberToLong.functionSymbol()
+        val dynamicNumberToDouble: IrSimpleFunctionSymbol by callableIds.dynamicNumberToDouble.functionSymbol()
+        val dynamicNumberToChar: IrSimpleFunctionSymbol by callableIds.dynamicNumberToChar.functionSymbol()
+
+        val longEquals: IrSimpleFunctionSymbol by callableIds.longEquals.functionSymbol()
+        val longCompare: IrSimpleFunctionSymbol by callableIds.longCompare.functionSymbol()
+        val longHashCode: IrSimpleFunctionSymbol by callableIds.longHashCode.functionSymbol()
+        val longLt: IrSimpleFunctionSymbol by callableIds.longLt.functionSymbol()
+        val longLte: IrSimpleFunctionSymbol by callableIds.longLte.functionSymbol()
+        val longGt: IrSimpleFunctionSymbol by callableIds.longGt.functionSymbol()
+        val longGte: IrSimpleFunctionSymbol by callableIds.longGte.functionSymbol()
+
+        val longNegate: IrSimpleFunctionSymbol by callableIds.longNegate.functionSymbol()
+        val longInc: IrSimpleFunctionSymbol by callableIds.longInc.functionSymbol()
+        val longDec: IrSimpleFunctionSymbol by callableIds.longDec.functionSymbol()
+        val longAdd: IrSimpleFunctionSymbol by callableIds.longAdd.functionSymbol()
+        val longSubtract: IrSimpleFunctionSymbol by callableIds.longSubtract.functionSymbol()
+        val longMultiply: IrSimpleFunctionSymbol by callableIds.longMultiply.functionSymbol()
+        val longDivide: IrSimpleFunctionSymbol by callableIds.longDivide.functionSymbol()
+        val longModulo: IrSimpleFunctionSymbol by callableIds.longModulo.functionSymbol()
+        val longAnd: IrSimpleFunctionSymbol by callableIds.longAnd.functionSymbol()
+        val longOr: IrSimpleFunctionSymbol by callableIds.longOr.functionSymbol()
+        val longXor: IrSimpleFunctionSymbol by callableIds.longXor.functionSymbol()
+        val longInv: IrSimpleFunctionSymbol by callableIds.longInv.functionSymbol()
+        val longShiftLeft: IrSimpleFunctionSymbol by callableIds.longShiftLeft.functionSymbol()
+        val longShiftRight: IrSimpleFunctionSymbol by callableIds.longShiftRight.functionSymbol()
+        val longShiftRightUnsigned: IrSimpleFunctionSymbol by callableIds.longShiftRightUnsigned.functionSymbol()
+        val longToString: IrSimpleFunctionSymbol by callableIds.longToString.functionSymbol()
+    }
+
+    val int64Symbols: Map<LuaInteger64Mode, LuaInt64Symbols> =
+        LuaInteger64Mode.entries.associateWith { mode ->
+            val callableIds =
+                when (mode) {
+                    LuaInteger64Mode.EMULATED_DOUBLE -> LuaInt64CallableIds.Emulated
+                    LuaInteger64Mode.NATIVE_INT64 -> LuaInt64CallableIds.Native
+                }
+            LuaInt64Symbols(callableIds)
+        }
+
+    val luaLongFromTwoInts: IrSimpleFunctionSymbol by LuaInt64CallableIds.Emulated.longFromTwoInts.functionSymbol()
+
     val reflectionSymbols: ReflectionSymbols = LuaReflectionSymbols()
     val primitiveClassesObject: IrClassSymbol = LuaClassIds.PrimitiveClasses.classSymbol()
 
@@ -312,9 +333,107 @@ class BackendLuaSymbols(
 
     override fun isSideEffectFree(call: IrCall): Boolean =
         call.symbol == luaEmptyTable ||
-            call.symbol == luaLongFromTwoInts ||
-            call.symbol == luaLongFromInt ||
-            super.isSideEffectFree(call)
+                call.symbol == luaLongFromTwoInts ||
+                int64Symbols.values.any { call.symbol == it.longFromInt } ||
+                super.isSideEffectFree(call)
+}
+
+internal sealed class LuaBitwiseCallableIds(
+    mode: LuaBitwiseMode,
+) {
+    private val subpackage =
+        when (mode) {
+            LuaBitwiseMode.POLYFILL -> "polyfill"
+            LuaBitwiseMode.BIT_LIB -> "bitlib"
+            LuaBitwiseMode.BIT32_LIB -> "bit32"
+            LuaBitwiseMode.NATIVE_64 -> "native64"
+        }
+    private val modePackage =
+        LuaStandardClassIds.BASE_LUA_INTERNAL_PACKAGE
+            .child(Name.identifier("bitwise"))
+            .child(Name.identifier(subpackage))
+
+    protected val String.callableId get() = CallableId(modePackage, Name.identifier(this))
+
+    val bitAnd = "bitAnd".callableId
+    val bitOr = "bitOr".callableId
+    val bitXor = "bitXor".callableId
+    val bitNot = "bitNot".callableId
+    val bitShl = "bitShl".callableId
+    val bitShr = "bitShr".callableId
+    val bitUshr = "bitUshr".callableId
+
+    object Polyfill : LuaBitwiseCallableIds(LuaBitwiseMode.POLYFILL)
+
+    object BitLib : LuaBitwiseCallableIds(LuaBitwiseMode.BIT_LIB)
+
+    object Bit32Lib : LuaBitwiseCallableIds(LuaBitwiseMode.BIT32_LIB)
+
+    object Native64 : LuaBitwiseCallableIds(LuaBitwiseMode.NATIVE_64)
+}
+
+internal sealed class LuaInt64CallableIds(
+    mode: LuaInteger64Mode,
+) {
+    private val subpackage =
+        when (mode) {
+            LuaInteger64Mode.EMULATED_DOUBLE -> "emulated"
+            LuaInteger64Mode.NATIVE_INT64 -> "native64"
+        }
+    private val modePackage =
+        LuaStandardClassIds.BASE_LUA_INTERNAL_PACKAGE
+            .child(Name.identifier("int64"))
+            .child(Name.identifier(subpackage))
+
+    protected val String.callableId get() = CallableId(modePackage, Name.identifier(this))
+
+    val isLong = "isLong".callableId
+    val longFromInt = "longFromInt".callableId
+    val charToLong = "charToLong".callableId
+    val numberToLong = "numberToLong".callableId
+    val longToInt = "longToInt".callableId
+    val longToByte = "longToByte".callableId
+    val longToShort = "longToShort".callableId
+    val longToChar = "longToChar".callableId
+    val longToNumber = "longToNumber".callableId
+
+    val dynamicNumberToByte = "dynamicNumberToByte".callableId
+    val dynamicNumberToShort = "dynamicNumberToShort".callableId
+    val dynamicNumberToInt = "dynamicNumberToInt".callableId
+    val dynamicNumberToLong = "dynamicNumberToLong".callableId
+    val dynamicNumberToDouble = "dynamicNumberToDouble".callableId
+    val dynamicNumberToChar = "dynamicNumberToChar".callableId
+
+    val longEquals = "longEquals".callableId
+    val longCompare = "longCompare".callableId
+    val longHashCode = "longHashCode".callableId
+    val longLt = "longLt".callableId
+    val longLte = "longLte".callableId
+    val longGt = "longGt".callableId
+    val longGte = "longGte".callableId
+
+    val longNegate = "longNegate".callableId
+    val longInc = "longInc".callableId
+    val longDec = "longDec".callableId
+    val longAdd = "longAdd".callableId
+    val longSubtract = "longSubtract".callableId
+    val longMultiply = "longMultiply".callableId
+    val longDivide = "longDivide".callableId
+    val longModulo = "longModulo".callableId
+    val longAnd = "longAnd".callableId
+    val longOr = "longOr".callableId
+    val longXor = "longXor".callableId
+    val longInv = "longInv".callableId
+    val longShiftLeft = "longShiftLeft".callableId
+    val longShiftRight = "longShiftRight".callableId
+    val longShiftRightUnsigned = "longShiftRightUnsigned".callableId
+    val longToString = "longToString".callableId
+
+    object Native : LuaInt64CallableIds(LuaInteger64Mode.NATIVE_INT64)
+
+    object Emulated : LuaInt64CallableIds(LuaInteger64Mode.EMULATED_DOUBLE) {
+        val longFromTwoInts = "longFromTwoInts".callableId
+    }
 }
 
 private object LuaClassIds {
@@ -421,14 +540,6 @@ private object LuaCallableIds {
     val rem = "rem".luaCallableId
     val toString = "toString".luaCallableId
 
-    val bitAnd = "bitAnd".luaCallableId
-    val bitOr = "bitOr".luaCallableId
-    val bitXor = "bitXor".luaCallableId
-    val bitNot = "bitNot".luaCallableId
-    val bitShl = "bitShl".luaCallableId
-    val bitShr = "bitShr".luaCallableId
-    val bitUshr = "bitUshr".luaCallableId
-
     val defineClass = "defineClass".luaCallableId
     val anyToString = "anyToString".luaCallableId
     val hashCode = "hashCode".luaCallableId
@@ -483,46 +594,6 @@ private object LuaCallableIds {
     val boolOr = "boolOr".luaCallableId
     val boolXor = "boolXor".luaCallableId
 
-    val isLong = "isLong".luaCallableId
-    val longFromTwoInts = "longFromTwoInts".luaCallableId
-    val longFromInt = "longFromInt".luaCallableId
-    val charToLong = "charToLong".luaCallableId
-    val numberToLong = "numberToLong".luaCallableId
-    val longToInt = "longToInt".luaCallableId
-    val longToByte = "longToByte".luaCallableId
-    val longToShort = "longToShort".luaCallableId
-    val longToChar = "longToChar".luaCallableId
-    val longToNumber = "longToNumber".luaCallableId
-
-    val dynamicNumberToByte = "dynamicNumberToByte".luaCallableId
-    val dynamicNumberToShort = "dynamicNumberToShort".luaCallableId
-    val dynamicNumberToInt = "dynamicNumberToInt".luaCallableId
-    val dynamicNumberToLong = "dynamicNumberToLong".luaCallableId
-    val dynamicNumberToDouble = "dynamicNumberToDouble".luaCallableId
-    val dynamicNumberToChar = "dynamicNumberToChar".luaCallableId
-
-    val longEquals = "longEquals".luaCallableId
-    val longCompare = "longCompare".luaCallableId
-    val longLt = "longLt".luaCallableId
-    val longLte = "longLte".luaCallableId
-    val longGt = "longGt".luaCallableId
-    val longGte = "longGte".luaCallableId
-
-    val longNegate = "longNegate".luaCallableId
-    val longInc = "longInc".luaCallableId
-    val longDec = "longDec".luaCallableId
-    val longAdd = "longAdd".luaCallableId
-    val longSubtract = "longSubtract".luaCallableId
-    val longMultiply = "longMultiply".luaCallableId
-    val longDivide = "longDivide".luaCallableId
-    val longModulo = "longModulo".luaCallableId
-    val longAnd = "longAnd".luaCallableId
-    val longOr = "longOr".luaCallableId
-    val longXor = "longXor".luaCallableId
-    val longInv = "longInv".luaCallableId
-    val longShiftLeft = "longShiftLeft".luaCallableId
-    val longShiftRight = "longShiftRight".luaCallableId
-    val longShiftRightUnsigned = "longShiftRightUnsigned".luaCallableId
     val longRangeToLong = "longRangeToLong".luaCallableId
 
     val luaBitwiseAnd = "luaBitwiseAnd".luaCallableId
@@ -535,4 +606,11 @@ private object LuaCallableIds {
 
     val getContinuation = "getContinuation".luaCallableId
     val returnIfSuspended = "returnIfSuspended".luaCallableId
+
+    val isBoxedLong = "isBoxedLong".luaCallableId
+    val isNativeLong = "isNativeLong".luaCallableId
+    val int64ToString = "int64ToString".luaCallableId
+    val int64Equals = "int64Equals".luaCallableId
+    val int64HashCode = "int64HashCode".luaCallableId
+    val int64Compare = "int64Compare".luaCallableId
 }

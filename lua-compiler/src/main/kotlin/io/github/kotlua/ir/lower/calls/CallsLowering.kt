@@ -23,13 +23,17 @@ import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.expressions.IrBody
+import org.jetbrains.kotlin.ir.expressions.IrBranch
 import org.jetbrains.kotlin.ir.expressions.IrConst
 import org.jetbrains.kotlin.ir.expressions.IrConstKind
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrFieldAccessExpression
 import org.jetbrains.kotlin.ir.expressions.IrFunctionAccessExpression
+import org.jetbrains.kotlin.ir.expressions.IrWhen
 import org.jetbrains.kotlin.ir.expressions.impl.IrCallImpl
+import org.jetbrains.kotlin.ir.expressions.impl.IrCompositeImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrConstImpl
+import org.jetbrains.kotlin.ir.expressions.impl.IrWhenImpl
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.util.hasAnnotation
@@ -40,6 +44,7 @@ class CallsLowering(
 ) : BodyLoweringPass {
     private val transformers: List<CallsTransformer> =
         listOf(
+            Int64CallsTransformer(context),
             NumberOperatorCallsTransformer(context),
             EqualityAndComparisonCallsTransformer(context),
             PrimitiveContainerMemberCallTransformer(context),
@@ -76,11 +81,41 @@ class CallsLowering(
                     return call
                 }
 
+                override fun visitWhen(
+                    expression: IrWhen,
+                    data: IrDeclaration,
+                ): IrExpression {
+                    val visited = super.visitWhen(expression, data) as? IrWhen ?: return expression
+                    val remaining = mutableListOf<IrBranch>()
+                    for (branch in visited.branches) {
+                        val cond = branch.condition
+                        if (cond is IrConst && cond.kind == IrConstKind.Boolean) {
+                            if (cond.value == false) continue
+                            if (remaining.isEmpty()) {
+                                return branch.result
+                            }
+                            remaining += branch
+                            break
+                        }
+                        remaining += branch
+                    }
+                    if (remaining.isEmpty()) {
+                        return IrCompositeImpl(visited.startOffset, visited.endOffset, visited.type, visited.origin)
+                    }
+                    if (remaining.size == visited.branches.size) {
+                        return visited
+                    }
+                    return IrWhenImpl(visited.startOffset, visited.endOffset, visited.type, visited.origin, remaining)
+                }
+
                 override fun visitConst(
                     expression: IrConst,
                     data: IrDeclaration,
                 ): IrExpression {
-                    if (expression.kind == IrConstKind.Long && !data.hasAnnotation(LuaStandardClassIds.Annotations.DoNotIntrinsify)) {
+                    if (expression.kind == IrConstKind.Long &&
+                        !context.luaLanguageFeatures.hasNativeInt64 &&
+                        !data.hasAnnotation(LuaStandardClassIds.Annotations.DoNotIntrinsify)
+                    ) {
                         val v = expression.value as Long
                         return IrCallImpl(
                             startOffset = expression.startOffset,

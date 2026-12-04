@@ -39,6 +39,9 @@ class NumberOperatorCallsTransformer(
 ) : CallsTransformer {
     private val symbols = context.symbols
     private val irBuiltIns = context.irBuiltIns
+    private val hasNativeInt64 = context.luaLanguageFeatures.hasNativeInt64
+    private val hasNativeBitwise = context.luaLanguageFeatures.hasNativeBitwiseOperators
+    private val int64Symbols = symbols.int64Symbols.getValue(context.luaLanguageFeatures.integer64Mode)
     private val symbolToTransformer: SymbolToTransformer = hashMapOf()
 
     init {
@@ -62,20 +65,23 @@ class NumberOperatorCallsTransformer(
                 val paramCount = fn.parameters.size
                 when (fn.name) {
                     OperatorNameConventions.PLUS if paramCount == 2 -> {
+                        val longOp = if (hasNativeInt64) symbols.luaPlus else int64Symbols.longAdd
                         symbolToTransformer.add(fn.symbol) { call ->
-                            transformNumericBinary(call, isFloating, symbols.luaPlus, symbols.luaLongAdd)
+                            transformNumericBinary(call, isFloating, symbols.luaPlus, longOp)
                         }
                     }
 
                     OperatorNameConventions.MINUS if paramCount == 2 -> {
+                        val longOp = if (hasNativeInt64) symbols.luaMinus else int64Symbols.longSubtract
                         symbolToTransformer.add(fn.symbol) { call ->
-                            transformNumericBinary(call, isFloating, symbols.luaMinus, symbols.luaLongSubtract)
+                            transformNumericBinary(call, isFloating, symbols.luaMinus, longOp)
                         }
                     }
 
                     OperatorNameConventions.TIMES if paramCount == 2 -> {
+                        val longOp = if (hasNativeInt64) symbols.luaMult else int64Symbols.longMultiply
                         symbolToTransformer.add(fn.symbol) { call ->
-                            transformNumericBinary(call, isFloating, symbols.luaMult, symbols.luaLongMultiply)
+                            transformNumericBinary(call, isFloating, symbols.luaMult, longOp)
                         }
                     }
 
@@ -84,13 +90,13 @@ class NumberOperatorCallsTransformer(
                         val rhsIsIntegral = rhsType.isByte() || rhsType.isShort() || rhsType.isInt()
                         val defaultOp = if (!isFloating && rhsIsIntegral) symbols.luaIntDiv else symbols.luaDiv
                         symbolToTransformer.add(fn.symbol) { call ->
-                            transformNumericBinary(call, isFloating, defaultOp, symbols.luaLongDivide)
+                            transformNumericBinary(call, isFloating, defaultOp, int64Symbols.longDivide)
                         }
                     }
 
                     OperatorNameConventions.REM if paramCount == 2 -> {
                         symbolToTransformer.add(fn.symbol) { call ->
-                            transformNumericBinary(call, isFloating, symbols.luaRem, symbols.luaLongModulo)
+                            transformNumericBinary(call, isFloating, symbols.luaRem, int64Symbols.longModulo)
                         }
                     }
 
@@ -161,32 +167,35 @@ class NumberOperatorCallsTransformer(
             val paramCount = fn.parameters.size
             when (fn.name) {
                 OperatorNameConventions.PLUS if paramCount == 2 -> {
+                    val longOp = if (hasNativeInt64) symbols.luaPlus else int64Symbols.longAdd
                     symbolToTransformer.add(fn.symbol) { call ->
-                        transformLongBinary(call, symbols.luaPlus, symbols.luaLongAdd)
+                        transformLongBinary(call, symbols.luaPlus, longOp)
                     }
                 }
 
                 OperatorNameConventions.MINUS if paramCount == 2 -> {
+                    val longOp = if (hasNativeInt64) symbols.luaMinus else int64Symbols.longSubtract
                     symbolToTransformer.add(fn.symbol) { call ->
-                        transformLongBinary(call, symbols.luaMinus, symbols.luaLongSubtract)
+                        transformLongBinary(call, symbols.luaMinus, longOp)
                     }
                 }
 
                 OperatorNameConventions.TIMES if paramCount == 2 -> {
+                    val longOp = if (hasNativeInt64) symbols.luaMult else int64Symbols.longMultiply
                     symbolToTransformer.add(fn.symbol) { call ->
-                        transformLongBinary(call, symbols.luaMult, symbols.luaLongMultiply)
+                        transformLongBinary(call, symbols.luaMult, longOp)
                     }
                 }
 
                 OperatorNameConventions.DIV if paramCount == 2 -> {
                     symbolToTransformer.add(fn.symbol) { call ->
-                        transformLongBinary(call, symbols.luaDiv, symbols.luaLongDivide)
+                        transformLongBinary(call, symbols.luaDiv, int64Symbols.longDivide)
                     }
                 }
 
                 OperatorNameConventions.REM if paramCount == 2 -> {
                     symbolToTransformer.add(fn.symbol) { call ->
-                        transformLongBinary(call, symbols.luaRem, symbols.luaLongModulo)
+                        transformLongBinary(call, symbols.luaRem, int64Symbols.longModulo)
                     }
                 }
 
@@ -195,43 +204,67 @@ class NumberOperatorCallsTransformer(
                 }
 
                 OperatorNameConventions.UNARY_MINUS if paramCount == 1 -> {
-                    add(fn.symbol, symbols.luaLongNegate)
+                    add(fn.symbol, if (hasNativeInt64) symbols.luaUnaryMinus else int64Symbols.longNegate)
                 }
 
                 OperatorNameConventions.INC if paramCount == 1 -> {
-                    add(fn.symbol, symbols.luaLongInc)
+                    if (hasNativeInt64) {
+                        symbolToTransformer.add(fn.symbol) { call ->
+                            makeLongIncDecIntrinsic(call, symbols.luaPlus)
+                        }
+                    } else {
+                        add(fn.symbol, int64Symbols.longInc)
+                    }
                 }
 
                 OperatorNameConventions.DEC if paramCount == 1 -> {
-                    add(fn.symbol, symbols.luaLongDec)
+                    if (hasNativeInt64) {
+                        symbolToTransformer.add(fn.symbol) { call ->
+                            makeLongIncDecIntrinsic(call, symbols.luaMinus)
+                        }
+                    } else {
+                        add(fn.symbol, int64Symbols.longDec)
+                    }
                 }
 
                 OperatorNameConventions.AND if paramCount == 2 -> {
-                    add(fn.symbol, symbols.luaLongAnd)
+                    add(fn.symbol, if (hasNativeInt64 && hasNativeBitwise) symbols.luaBitwiseAnd else int64Symbols.longAnd)
                 }
 
                 OperatorNameConventions.OR if paramCount == 2 -> {
-                    add(fn.symbol, symbols.luaLongOr)
+                    add(fn.symbol, if (hasNativeInt64 && hasNativeBitwise) symbols.luaBitwiseOr else int64Symbols.longOr)
                 }
 
                 OperatorNameConventions.XOR if paramCount == 2 -> {
-                    add(fn.symbol, symbols.luaLongXor)
+                    add(fn.symbol, if (hasNativeInt64 && hasNativeBitwise) symbols.luaBitwiseXor else int64Symbols.longXor)
                 }
 
                 OperatorNameConventions.INV if paramCount == 1 -> {
-                    add(fn.symbol, symbols.luaLongInv)
+                    add(fn.symbol, if (hasNativeInt64 && hasNativeBitwise) symbols.luaBitwiseNot else int64Symbols.longInv)
                 }
 
                 OperatorNameConventions.SHL if paramCount == 2 -> {
-                    add(fn.symbol, symbols.luaLongShiftLeft)
+                    if (hasNativeInt64 && hasNativeBitwise) {
+                        symbolToTransformer.add(fn.symbol) { call ->
+                            transformNativeLongShift(call, symbols.luaShiftLeft)
+                        }
+                    } else {
+                        add(fn.symbol, int64Symbols.longShiftLeft)
+                    }
                 }
 
                 OperatorNameConventions.SHR if paramCount == 2 -> {
-                    add(fn.symbol, symbols.luaLongShiftRight)
+                    add(fn.symbol, int64Symbols.longShiftRight)
                 }
 
                 OperatorNameConventions.USHR if paramCount == 2 -> {
-                    add(fn.symbol, symbols.luaLongShiftRightUnsigned)
+                    if (hasNativeInt64 && hasNativeBitwise) {
+                        symbolToTransformer.add(fn.symbol) { call ->
+                            transformNativeLongShift(call, symbols.luaShiftRight)
+                        }
+                    } else {
+                        add(fn.symbol, int64Symbols.longShiftRightUnsigned)
+                    }
                 }
 
                 OperatorNameConventions.RANGE_TO if paramCount == 2 -> {
@@ -293,9 +326,11 @@ class NumberOperatorCallsTransformer(
             return replaceCall(call, luaOp)
         }
         return if (lhsIsFloating) {
-            makeBinaryCall(call, luaOp, lhs, wrapWithCall(rhs, symbols.luaLongToNumber))
+            makeBinaryCall(call, luaOp, lhs, wrapWithCall(rhs, int64Symbols.longToNumber))
+        } else if (hasNativeInt64) {
+            replaceCall(call, longOp)
         } else {
-            makeBinaryCall(call, longOp, wrapWithCall(lhs, symbols.luaLongFromInt), rhs)
+            makeBinaryCall(call, longOp, wrapWithCall(lhs, int64Symbols.longFromInt), rhs)
         }
     }
 
@@ -311,17 +346,47 @@ class NumberOperatorCallsTransformer(
                 .type
         return when {
             rhsType.isFloat() || rhsType.isDouble() -> {
-                makeBinaryCall(call, floatOp, wrapWithCall(lhs, symbols.luaLongToNumber), rhs)
+                makeBinaryCall(call, floatOp, wrapWithCall(lhs, int64Symbols.longToNumber), rhs)
             }
 
-            rhsType.isByte() || rhsType.isShort() || rhsType.isInt() -> {
-                makeBinaryCall(call, longOp, lhs, wrapWithCall(rhs, symbols.luaLongFromInt))
+            (rhsType.isByte() || rhsType.isShort() || rhsType.isInt()) && !hasNativeInt64 -> {
+                makeBinaryCall(call, longOp, lhs, wrapWithCall(rhs, int64Symbols.longFromInt))
             }
 
             else -> {
                 replaceCall(call, longOp)
             }
         }
+    }
+
+    private fun transformNativeLongShift(
+        call: IrFunctionAccessExpression,
+        shiftOp: IrSimpleFunctionSymbol,
+    ): IrExpression {
+        val lhs = call.arguments[0]!!
+        val rhs = call.arguments[1]!!
+        if (rhs is IrConst && rhs.kind == IrConstKind.Int) {
+            val s = (rhs.value as Int) and 63
+            if (s == 0) return lhs
+            return makeBinaryCall(
+                call,
+                shiftOp,
+                lhs,
+                IrConstImpl.int(rhs.startOffset, rhs.endOffset, irBuiltIns.intType, s),
+            )
+        }
+        val maskedRhs =
+            IrCallImpl(
+                startOffset = rhs.startOffset,
+                endOffset = rhs.endOffset,
+                type = irBuiltIns.intType,
+                symbol = symbols.luaBitwiseAnd,
+                typeArgumentsCount = 0,
+            ).apply {
+                arguments[0] = rhs
+                arguments[1] = IrConstImpl.int(rhs.startOffset, rhs.endOffset, irBuiltIns.intType, 63)
+            }
+        return makeBinaryCall(call, shiftOp, lhs, maskedRhs)
     }
 
     private fun transformRangeTo(call: IrFunctionAccessExpression): IrExpression {
@@ -340,11 +405,19 @@ class NumberOperatorCallsTransformer(
             }
 
             lhsType.isLong() -> {
-                makeBinaryCall(call, symbols.luaLongRangeToLong, lhs, wrapWithCall(rhs, symbols.luaLongFromInt))
+                if (hasNativeInt64) {
+                    replaceCall(call, symbols.luaLongRangeToLong)
+                } else {
+                    makeBinaryCall(call, symbols.luaLongRangeToLong, lhs, wrapWithCall(rhs, int64Symbols.longFromInt))
+                }
             }
 
             rhsType.isLong() -> {
-                makeBinaryCall(call, symbols.luaLongRangeToLong, wrapWithCall(lhs, symbols.luaLongFromInt), rhs)
+                if (hasNativeInt64) {
+                    replaceCall(call, symbols.luaLongRangeToLong)
+                } else {
+                    makeBinaryCall(call, symbols.luaLongRangeToLong, wrapWithCall(lhs, int64Symbols.longFromInt), rhs)
+                }
             }
 
             rhsType.isByte() || rhsType.isShort() || rhsType.isInt() -> {
@@ -445,6 +518,15 @@ class NumberOperatorCallsTransformer(
             arguments[1] = one
         }
     }
+
+    private fun makeLongIncDecIntrinsic(
+        call: IrFunctionAccessExpression,
+        opSymbol: IrSimpleFunctionSymbol,
+    ): IrExpression =
+        IrCallImpl(call.startOffset, call.endOffset, call.type, opSymbol, typeArgumentsCount = 0).apply {
+            arguments[0] = call.arguments[0]
+            arguments[1] = IrConstImpl.long(call.startOffset, call.endOffset, irBuiltIns.longType, 1L)
+        }
 
     private fun add(
         from: IrSimpleFunctionSymbol,

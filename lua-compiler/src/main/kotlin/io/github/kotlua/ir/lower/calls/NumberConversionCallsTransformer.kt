@@ -29,6 +29,8 @@ class NumberConversionCallsTransformer(
 ) : CallsTransformer {
     private val irBuiltIns = context.irBuiltIns
     private val symbols = context.symbols
+    private val hasNativeInt64 = context.luaLanguageFeatures.hasNativeInt64
+    private val int64Symbols = symbols.int64Symbols.getValue(context.luaLanguageFeatures.integer64Mode)
     private val symbolToTransformer: SymbolToTransformer = hashMapOf()
 
     init {
@@ -41,7 +43,13 @@ class NumberConversionCallsTransformer(
                 OperatorNameConventions.TO_DOUBLE,
                 -> symbolToTransformer.add(fn.symbol, ::useDispatchReceiver)
 
-                OperatorNameConventions.TO_LONG -> symbolToTransformer.add(fn.symbol, symbols.luaLongFromInt)
+                OperatorNameConventions.TO_LONG -> {
+                    if (hasNativeInt64) {
+                        symbolToTransformer.add(fn.symbol, ::useDispatchReceiver)
+                    } else {
+                        symbolToTransformer.add(fn.symbol, int64Symbols.longFromInt)
+                    }
+                }
 
                 OperatorNameConventions.TO_CHAR -> symbolToTransformer.add(fn.symbol, symbols.luaIntToChar)
             }
@@ -57,7 +65,13 @@ class NumberConversionCallsTransformer(
                 OperatorNameConventions.TO_DOUBLE,
                 -> symbolToTransformer.add(fn.symbol, ::useDispatchReceiver)
 
-                OperatorNameConventions.TO_LONG -> symbolToTransformer.add(fn.symbol, symbols.luaLongFromInt)
+                OperatorNameConventions.TO_LONG -> {
+                    if (hasNativeInt64) {
+                        symbolToTransformer.add(fn.symbol, ::useDispatchReceiver)
+                    } else {
+                        symbolToTransformer.add(fn.symbol, int64Symbols.longFromInt)
+                    }
+                }
 
                 OperatorNameConventions.TO_CHAR -> symbolToTransformer.add(fn.symbol, symbols.luaIntToChar)
             }
@@ -74,7 +88,13 @@ class NumberConversionCallsTransformer(
                 OperatorNameConventions.TO_DOUBLE,
                 -> symbolToTransformer.add(fn.symbol, ::useDispatchReceiver)
 
-                OperatorNameConventions.TO_LONG -> symbolToTransformer.add(fn.symbol, symbols.luaLongFromInt)
+                OperatorNameConventions.TO_LONG -> {
+                    if (hasNativeInt64) {
+                        symbolToTransformer.add(fn.symbol, ::useDispatchReceiver)
+                    } else {
+                        symbolToTransformer.add(fn.symbol, int64Symbols.longFromInt)
+                    }
+                }
 
                 OperatorNameConventions.TO_CHAR -> symbolToTransformer.add(fn.symbol, symbols.luaIntToChar)
             }
@@ -82,19 +102,19 @@ class NumberConversionCallsTransformer(
 
         registerConversions(irBuiltIns.longClass) { fn ->
             when (fn.name) {
-                OperatorNameConventions.TO_BYTE -> symbolToTransformer.add(fn.symbol, symbols.luaLongToByte)
+                OperatorNameConventions.TO_BYTE -> symbolToTransformer.add(fn.symbol, int64Symbols.longToByte)
 
-                OperatorNameConventions.TO_SHORT -> symbolToTransformer.add(fn.symbol, symbols.luaLongToShort)
+                OperatorNameConventions.TO_SHORT -> symbolToTransformer.add(fn.symbol, int64Symbols.longToShort)
 
-                OperatorNameConventions.TO_INT -> symbolToTransformer.add(fn.symbol, symbols.luaLongToInt)
+                OperatorNameConventions.TO_INT -> symbolToTransformer.add(fn.symbol, int64Symbols.longToInt)
 
                 OperatorNameConventions.TO_LONG -> symbolToTransformer.add(fn.symbol, ::useDispatchReceiver)
 
                 OperatorNameConventions.TO_FLOAT,
                 OperatorNameConventions.TO_DOUBLE,
-                -> symbolToTransformer.add(fn.symbol, symbols.luaLongToNumber)
+                    -> symbolToTransformer.add(fn.symbol, int64Symbols.longToNumber)
 
-                OperatorNameConventions.TO_CHAR -> symbolToTransformer.add(fn.symbol, symbols.luaLongToChar)
+                OperatorNameConventions.TO_CHAR -> symbolToTransformer.add(fn.symbol, int64Symbols.longToChar)
             }
         }
 
@@ -107,7 +127,7 @@ class NumberConversionCallsTransformer(
 
                     OperatorNameConventions.TO_INT -> symbolToTransformer.add(fn.symbol, symbols.luaNumberToInt)
 
-                    OperatorNameConventions.TO_LONG -> symbolToTransformer.add(fn.symbol, symbols.luaNumberToLong)
+                    OperatorNameConventions.TO_LONG -> symbolToTransformer.add(fn.symbol, int64Symbols.numberToLong)
 
                     OperatorNameConventions.TO_FLOAT,
                     OperatorNameConventions.TO_DOUBLE,
@@ -120,19 +140,19 @@ class NumberConversionCallsTransformer(
 
         registerConversions(irBuiltIns.numberClass) { fn ->
             when (fn.name) {
-                OperatorNameConventions.TO_BYTE -> symbolToTransformer.add(fn.symbol, symbols.luaDynamicNumberToByte)
+                OperatorNameConventions.TO_BYTE -> symbolToTransformer.add(fn.symbol, int64Symbols.dynamicNumberToByte)
 
-                OperatorNameConventions.TO_SHORT -> symbolToTransformer.add(fn.symbol, symbols.luaDynamicNumberToShort)
+                OperatorNameConventions.TO_SHORT -> symbolToTransformer.add(fn.symbol, int64Symbols.dynamicNumberToShort)
 
-                OperatorNameConventions.TO_INT -> symbolToTransformer.add(fn.symbol, symbols.luaDynamicNumberToInt)
+                OperatorNameConventions.TO_INT -> symbolToTransformer.add(fn.symbol, int64Symbols.dynamicNumberToInt)
 
-                OperatorNameConventions.TO_LONG -> symbolToTransformer.add(fn.symbol, symbols.luaDynamicNumberToLong)
+                OperatorNameConventions.TO_LONG -> symbolToTransformer.add(fn.symbol, int64Symbols.dynamicNumberToLong)
 
                 OperatorNameConventions.TO_FLOAT,
                 OperatorNameConventions.TO_DOUBLE,
-                -> symbolToTransformer.add(fn.symbol, symbols.luaDynamicNumberToDouble)
+                -> symbolToTransformer.add(fn.symbol, int64Symbols.dynamicNumberToDouble)
 
-                OperatorNameConventions.TO_CHAR -> symbolToTransformer.add(fn.symbol, symbols.luaDynamicNumberToChar)
+                OperatorNameConventions.TO_CHAR -> symbolToTransformer.add(fn.symbol, int64Symbols.dynamicNumberToChar)
             }
         }
 
@@ -147,7 +167,7 @@ class NumberConversionCallsTransformer(
                 OperatorNameConventions.TO_DOUBLE,
                 -> symbolToTransformer.add(fn.symbol, symbols.luaCharToInt)
 
-                OperatorNameConventions.TO_LONG -> symbolToTransformer.add(fn.symbol, symbols.luaCharToLong)
+                OperatorNameConventions.TO_LONG -> symbolToTransformer.add(fn.symbol, int64Symbols.charToLong)
 
                 OperatorNameConventions.TO_CHAR -> symbolToTransformer.add(fn.symbol, ::useDispatchReceiver)
             }

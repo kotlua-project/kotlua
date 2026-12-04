@@ -1,8 +1,9 @@
 @file:OptIn(LuaIntrinsic::class)
 
-package kotlin.lua
+package kotlin.lua.internal.int64.emulated
 
 import kotlin.internal.UsedFromCompilerGeneratedCode
+import kotlin.lua.*
 
 private const val TWO_32 = 4294967296.0
 private const val TWO_31 = 2147483648.0
@@ -424,7 +425,3 @@ internal fun longToString(a: Long): String {
     }
     return if (isNeg) luaConcat("-", result) else result
 }
-
-@UsedFromCompilerGeneratedCode
-internal fun longRangeToLong(start: Long, endInclusive: Long): LongRange =
-    LongRange(start, endInclusive)

@@ -46,6 +46,8 @@ class EqualityAndComparisonCallsTransformer(
 ) : CallsTransformer {
     private val symbols = context.symbols
     private val irBuiltIns = context.irBuiltIns
+    private val hasNativeInt64 = context.luaLanguageFeatures.hasNativeInt64
+    private val int64Symbols = symbols.int64Symbols.getValue(context.luaLanguageFeatures.integer64Mode)
     private val symbolToTransformer: SymbolToTransformer = hashMapOf()
 
     init {
@@ -61,16 +63,24 @@ class EqualityAndComparisonCallsTransformer(
             add(irBuiltIns.ororSymbol, symbols.luaOr)
 
             for ((typeKey, fn) in irBuiltIns.lessFunByOperandType) {
-                add(fn, if (typeKey == irBuiltIns.longClass) symbols.luaLongLt else symbols.luaLt)
+                val target =
+                    if (typeKey == irBuiltIns.longClass && !hasNativeInt64) int64Symbols.longLt else symbols.luaLt
+                add(fn, target)
             }
             for ((typeKey, fn) in irBuiltIns.lessOrEqualFunByOperandType) {
-                add(fn, if (typeKey == irBuiltIns.longClass) symbols.luaLongLte else symbols.luaLte)
+                val target =
+                    if (typeKey == irBuiltIns.longClass && !hasNativeInt64) int64Symbols.longLte else symbols.luaLte
+                add(fn, target)
             }
             for ((typeKey, fn) in irBuiltIns.greaterFunByOperandType) {
-                add(fn, if (typeKey == irBuiltIns.longClass) symbols.luaLongGt else symbols.luaGt)
+                val target =
+                    if (typeKey == irBuiltIns.longClass && !hasNativeInt64) int64Symbols.longGt else symbols.luaGt
+                add(fn, target)
             }
             for ((typeKey, fn) in irBuiltIns.greaterOrEqualFunByOperandType) {
-                add(fn, if (typeKey == irBuiltIns.longClass) symbols.luaLongGte else symbols.luaGte)
+                val target =
+                    if (typeKey == irBuiltIns.longClass && !hasNativeInt64) int64Symbols.longGte else symbols.luaGte
+                add(fn, target)
             }
         }
     }
@@ -102,23 +112,31 @@ class EqualityAndComparisonCallsTransformer(
             val rhsArg = call.arguments[1]!!
             return when {
                 lhsType.isLong() && rhsType.isLong() -> {
-                    replaceCall(call, symbols.luaLongCompare)
+                    replaceCall(call, int64Symbols.longCompare)
                 }
 
                 lhsType.isLong() && (rhsType.isByte() || rhsType.isShort() || rhsType.isInt()) -> {
-                    makeBinaryCall(call, symbols.luaLongCompare, lhsArg, wrapWithCall(rhsArg, symbols.luaLongFromInt))
+                    if (hasNativeInt64) {
+                        replaceCall(call, int64Symbols.longCompare)
+                    } else {
+                        makeBinaryCall(call, int64Symbols.longCompare, lhsArg, wrapWithCall(rhsArg, int64Symbols.longFromInt))
+                    }
                 }
 
                 (lhsType.isByte() || lhsType.isShort() || lhsType.isInt()) && rhsType.isLong() -> {
-                    makeBinaryCall(call, symbols.luaLongCompare, wrapWithCall(lhsArg, symbols.luaLongFromInt), rhsArg)
+                    if (hasNativeInt64) {
+                        replaceCall(call, int64Symbols.longCompare)
+                    } else {
+                        makeBinaryCall(call, int64Symbols.longCompare, wrapWithCall(lhsArg, int64Symbols.longFromInt), rhsArg)
+                    }
                 }
 
                 lhsType.isLong() && (rhsType.isFloat() || rhsType.isDouble()) -> {
-                    makeBinaryCall(call, symbols.luaCompareTo, wrapWithCall(lhsArg, symbols.luaLongToNumber), rhsArg)
+                    makeBinaryCall(call, symbols.luaCompareTo, wrapWithCall(lhsArg, int64Symbols.longToNumber), rhsArg)
                 }
 
                 (lhsType.isFloat() || lhsType.isDouble()) && rhsType.isLong() -> {
-                    makeBinaryCall(call, symbols.luaCompareTo, lhsArg, wrapWithCall(rhsArg, symbols.luaLongToNumber))
+                    makeBinaryCall(call, symbols.luaCompareTo, lhsArg, wrapWithCall(rhsArg, int64Symbols.longToNumber))
                 }
 
                 else -> {
@@ -155,7 +173,7 @@ class EqualityAndComparisonCallsTransformer(
         val rhs = call.arguments[1]!!
 
         return when {
-            lhs.type.isLong() && rhs.type.isLong() -> replaceCall(call, symbols.luaLongEquals)
+            !hasNativeInt64 && lhs.type.isLong() && rhs.type.isLong() -> replaceCall(call, int64Symbols.longEquals)
             else -> replaceCall(call, symbols.luaEq)
         }
     }
@@ -178,7 +196,7 @@ class EqualityAndComparisonCallsTransformer(
             }
 
             lhs.type.isLong() && rhs.type.isLong() -> {
-                replaceCall(call, symbols.luaLongEquals)
+                replaceCall(call, if (hasNativeInt64) symbols.luaEq else int64Symbols.longEquals)
             }
 
             else -> {

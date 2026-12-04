@@ -1,12 +1,13 @@
+# kotlua
+
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.kotlua-project/kotlua-gradle-plugin)](https://central.sonatype.com/namespace/io.github.kotlua-project)
 [![GitHub license](https://img.shields.io/badge/license-Apache%20License%202.0-blue.svg?style=flat)](https://www.apache.org/licenses/LICENSE-2.0)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?style=flat&logo=kotlin&logoColor=white)](https://github.com/JetBrains/kotlin)
 
-# kotlua
 
 **Compile Kotlin to Lua**
 
-Kotlua brings Kotlin, coroutines, and the Kotlin standard library to Lua 5.1 environments — complete with Lua interop, a Gradle plugin, and IntelliJ IDEA support.
+Kotlua brings Kotlin, coroutines, and the Kotlin standard library to Lua environments — complete with Lua interop, a Gradle plugin, and IntelliJ IDEA support.
 
 ## IntelliJ IDEA Plugin
 
@@ -44,7 +45,7 @@ rootProject.name = "my-kotlua-app"
 
 ```kotlin
 plugins {
-    id("io.github.kotlua-project") version "2.4.21-0.1.0"
+    id("io.github.kotlua-project") version "2.4.21-0.1.1"
 }
 
 // optional configuration

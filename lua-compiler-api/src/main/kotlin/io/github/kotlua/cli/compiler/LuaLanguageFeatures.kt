@@ -113,6 +113,9 @@ data class LuaLanguageFeatures(
     val hasNativeBitwiseOperators: Boolean
         get() = bitwiseMode == LuaBitwiseMode.NATIVE_64
 
+    val hasNativeInt64: Boolean
+        get() = integer64Mode == LuaInteger64Mode.NATIVE_INT64
+
     companion object {
         const val serialVersionUID: Long = 1L
 

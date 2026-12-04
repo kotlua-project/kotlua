@@ -4,7 +4,6 @@ package kotlin.reflect.lua.internal
 
 import kotlin.internal.UsedFromCompilerGeneratedCode
 import kotlin.lua.isInt
-import kotlin.lua.isLong
 import kotlin.lua.lua
 import kotlin.lua.luaEq
 import kotlin.lua.luaGetMetatable
@@ -30,11 +29,15 @@ internal fun <T : Any> getKClass(luaClass: dynamic): KClass<T> {
 internal fun <T : Any> getKClassFromExpression(e: T): KClass<T> =
     when (luaTypeOf(e)) {
         "string" -> PrimitiveClasses.stringClass
-        "number" -> if (isInt(e)) PrimitiveClasses.intClass else PrimitiveClasses.doubleClass
+        "number" -> when {
+            isInt(e) -> PrimitiveClasses.intClass
+            isNativeLong(e) -> PrimitiveClasses.longClass
+            else -> PrimitiveClasses.doubleClass
+        }
         "boolean" -> PrimitiveClasses.booleanClass
         "function" -> PrimitiveClasses.functionClass(getLuaFunctionArity(e))
         else -> {
-            if (isLong(e)) {
+            if (isBoxedLong(e)) {
                 PrimitiveClasses.longClass
             } else {
                 val mt: dynamic = luaGetMetatable(e)

@@ -181,3 +181,27 @@ internal fun luaShiftRight(a: Any?, b: Any?): Any?
 @LuaIntrinsic
 @UsedFromCompilerGeneratedCode
 internal fun luaFloorDiv(a: Any?, b: Any?): Any?
+
+@LuaIntrinsic
+@UsedFromCompilerGeneratedCode
+internal fun isBoxedLong(o: Any?): Boolean
+
+@LuaIntrinsic
+@UsedFromCompilerGeneratedCode
+internal fun isNativeLong(o: Any?): Boolean
+
+@LuaIntrinsic
+@UsedFromCompilerGeneratedCode
+internal fun int64ToString(o: Long): String
+
+@LuaIntrinsic
+@UsedFromCompilerGeneratedCode
+internal fun int64Equals(a: Long, b: Long): Boolean
+
+@LuaIntrinsic
+@UsedFromCompilerGeneratedCode
+internal fun int64HashCode(o: Long): Int
+
+@LuaIntrinsic
+@UsedFromCompilerGeneratedCode
+internal fun int64Compare(a: Long, b: Long): Int
