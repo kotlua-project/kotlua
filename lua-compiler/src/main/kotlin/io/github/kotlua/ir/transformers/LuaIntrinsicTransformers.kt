@@ -260,6 +260,14 @@ class LuaStatementIntrinsicTransformers(
                 withTranslatedArgs(symbols.luaError) { args ->
                     LuaExpression.FunctionCall(target = LuaName("error"), args = listOf(args[0]))
                 }
+                put(symbols.luaGoto) { call, _ ->
+                    val label = (call.arguments[0] as org.jetbrains.kotlin.ir.expressions.IrConst).value as String
+                    LuaStatement.Goto(LuaName(label))
+                }
+                put(symbols.luaLabel) { call, _ ->
+                    val label = (call.arguments[0] as org.jetbrains.kotlin.ir.expressions.IrConst).value as String
+                    LuaStatement.Label(LuaName(label))
+                }
                 put(symbols.luaMultiReturn) { call, context ->
                     val vararg = call.arguments[0] as IrVararg
                     val exprTransformer = IrElementToLuaExpressionTransformer()

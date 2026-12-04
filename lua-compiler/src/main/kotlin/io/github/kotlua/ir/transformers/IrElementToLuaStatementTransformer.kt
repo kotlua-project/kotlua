@@ -262,6 +262,9 @@ class IrElementToLuaStatementTransformer : BaseIrElementToLuaNodeTransformer<Lua
         jump: IrContinue,
         data: LuaGenerationContext,
     ): LuaStatement {
+        if (data.staticContext.backendContext.luaLanguageFeatures.hasContinue) {
+            return LuaStatement.Continue
+        }
         irError("All IrContinue nodes must be lowered by LuaLoopLowering") { withIrEntry("operation", jump) }
     }
 
@@ -454,7 +457,11 @@ class IrElementToLuaStatementTransformer : BaseIrElementToLuaNodeTransformer<Lua
         return result
     }
 
-    private fun LuaStatement.isBlockTerminator(): Boolean = this is LuaStatement.Break || this is LuaStatement.Return
+    private fun LuaStatement.isBlockTerminator(): Boolean =
+        this is LuaStatement.Break ||
+                this is LuaStatement.Continue ||
+                this is LuaStatement.Goto ||
+                this is LuaStatement.Return
 
     private fun isPureLuaExpression(expr: LuaExpression): Boolean =
         when (expr) {

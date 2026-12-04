@@ -26,6 +26,7 @@ private val LUA_KEYWORDS =
         "false",
         "for",
         "function",
+        "goto",
         "if",
         "in",
         "local",

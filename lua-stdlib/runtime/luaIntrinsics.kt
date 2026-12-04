@@ -205,3 +205,11 @@ internal fun int64HashCode(o: Long): Int
 @LuaIntrinsic
 @UsedFromCompilerGeneratedCode
 internal fun int64Compare(a: Long, b: Long): Int
+
+@LuaIntrinsic
+@UsedFromCompilerGeneratedCode
+internal fun luaGoto(label: String): Nothing
+
+@LuaIntrinsic
+@UsedFromCompilerGeneratedCode
+internal fun luaLabel(label: String)

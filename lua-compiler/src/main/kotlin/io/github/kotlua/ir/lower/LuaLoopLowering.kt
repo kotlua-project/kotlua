@@ -65,6 +65,9 @@ import org.jetbrains.kotlin.name.Name
 class LuaLoopLowering(
     private val context: LuaIrBackendContext,
 ) : BodyLoweringPass {
+    private val hasGoto = context.luaLanguageFeatures.hasGoto
+    private val hasContinue = context.luaLanguageFeatures.hasContinue
+
     override fun lower(
         irBody: IrBody,
         container: IrDeclaration,
@@ -115,7 +118,10 @@ class LuaLoopLowering(
     }
 
     private fun collectLoopsWithContinue(irBody: IrBody): Set<IrLoop> {
+        if (hasGoto) return emptySet()
+
         val tailContinues = hashSetOf<IrContinue>()
+        val activeBarriers = mutableListOf<Any>()
         val result = hashSetOf<IrLoop>()
         irBody.acceptChildrenVoid(
             object : IrVisitorVoid() {
@@ -135,12 +141,27 @@ class LuaLoopLowering(
 
                 override fun visitLoop(loop: IrLoop) {
                     collectTailContinues(loop.body, loop, tailContinues)
-                    super.visitLoop(loop)
+                    activeBarriers.add(loop)
+                    loop.body?.acceptChildrenVoid(this)
+                    activeBarriers.removeLast()
+                    loop.condition.acceptChildrenVoid(this)
+                }
+
+                override fun visitBlock(expression: IrBlock) {
+                    if (expression !is IrReturnableBlock) {
+                        super.visitBlock(expression)
+                        return
+                    }
+                    activeBarriers.add(expression.symbol)
+                    super.visitBlock(expression)
+                    activeBarriers.removeLast()
                 }
 
                 override fun visitContinue(jump: IrContinue) {
                     if (jump !in tailContinues) {
-                        result += jump.loop
+                        if (!hasContinue || activeBarriers.lastOrNull() !== jump.loop) {
+                            result += jump.loop
+                        }
                     }
                     super.visitContinue(jump)
                 }
@@ -153,6 +174,7 @@ class LuaLoopLowering(
         irBody: IrBody,
         loopsNeedingContinueWrapper: Set<IrLoop>,
     ): FunctionJumpAnalysis {
+        val tailContinues = hashSetOf<IrContinue>()
         val barrierStack = mutableListOf<BarrierKey>()
         val barrierInfos = linkedMapOf<BarrierKey, BarrierAnalysisInfo>()
         var nextJumpId = 1
@@ -167,6 +189,11 @@ class LuaLoopLowering(
             if (targetIdx == innermostIdx) return
 
             val targetInfo = infoFor(targetKey)
+            if (hasGoto) {
+                targetInfo.needsExitLabel = true
+                return
+            }
+
             if (targetInfo.stopId == null) {
                 targetInfo.stopId = nextJumpId++
             }
@@ -181,8 +208,7 @@ class LuaLoopLowering(
                     element.acceptChildrenVoid(this)
                 }
 
-                override fun visitFunction(declaration: IrFunction) {
-                }
+                override fun visitFunction(declaration: IrFunction) = Unit
 
                 override fun visitWhileLoop(loop: IrWhileLoop) {
                     visitLoop(loop)
@@ -193,6 +219,7 @@ class LuaLoopLowering(
                 }
 
                 override fun visitLoop(loop: IrLoop) {
+                    collectTailContinues(loop.body, loop, tailContinues)
                     val loopKey = BarrierKey.Loop(loop)
                     barrierStack.add(loopKey)
                     val hasContinueWrapper = loop in loopsNeedingContinueWrapper
@@ -224,8 +251,12 @@ class LuaLoopLowering(
                 }
 
                 override fun visitContinue(jump: IrContinue) {
-                    if (jump.loop in loopsNeedingContinueWrapper) {
-                        recordJump(BarrierKey.ContinueWrapper(jump.loop))
+                    if (jump !in tailContinues) {
+                        if (hasGoto) {
+                            infoFor(BarrierKey.Loop(jump.loop)).needsContinueLabel = true
+                        } else if (jump.loop in loopsNeedingContinueWrapper) {
+                            recordJump(BarrierKey.ContinueWrapper(jump.loop))
+                        }
                     }
                     super.visitContinue(jump)
                 }
@@ -242,6 +273,7 @@ class LuaLoopLowering(
 
         return FunctionJumpAnalysis(
             loopsNeedingContinueWrapper = loopsNeedingContinueWrapper,
+            tailContinues = tailContinues,
             barrierInfos = barrierInfos,
         )
     }
@@ -263,10 +295,13 @@ class LuaLoopLowering(
     private class BarrierAnalysisInfo(
         var stopId: Int? = null,
         var propagateToParent: Boolean = false,
+        var needsExitLabel: Boolean = false,
+        var needsContinueLabel: Boolean = false,
     )
 
     private class FunctionJumpAnalysis(
         val loopsNeedingContinueWrapper: Set<IrLoop>,
+        val tailContinues: Set<IrContinue>,
         val barrierInfos: Map<BarrierKey, BarrierAnalysisInfo>,
     )
 
@@ -296,8 +331,36 @@ class LuaLoopLowering(
         private val activeBarriers = mutableListOf<ActiveBarrier>()
         private val keyToActiveBarrier = hashMapOf<BarrierKey, ActiveBarrier>()
 
+        private var labelCounter = 0
+        private val continueLabels = hashMapOf<IrLoop, String>()
+        private val exitLabels = hashMapOf<BarrierKey, String>()
+
         var jumpVarOrNull: IrVariable? = null
             private set
+
+        private fun nextLabel(prefix: String): String = "__${prefix}_${labelCounter++}"
+
+        private fun buildGoto(label: String): IrExpression =
+            IrCallImpl(
+                startOffset = UNDEFINED_OFFSET,
+                endOffset = UNDEFINED_OFFSET,
+                type = context.irBuiltIns.nothingType,
+                symbol = context.symbols.luaGoto,
+                typeArgumentsCount = 0,
+            ).apply {
+                arguments[0] = IrConstImpl.string(UNDEFINED_OFFSET, UNDEFINED_OFFSET, context.irBuiltIns.stringType, label)
+            }
+
+        private fun buildLabel(label: String): IrStatement =
+            IrCallImpl(
+                startOffset = UNDEFINED_OFFSET,
+                endOffset = UNDEFINED_OFFSET,
+                type = unitType,
+                symbol = context.symbols.luaLabel,
+                typeArgumentsCount = 0,
+            ).apply {
+                arguments[0] = IrConstImpl.string(UNDEFINED_OFFSET, UNDEFINED_OFFSET, context.irBuiltIns.stringType, label)
+            }
 
         private fun getOrCreateJumpVar(): IrVariable =
             jumpVarOrNull ?: IrVariableImpl(
@@ -388,6 +451,11 @@ class LuaLoopLowering(
 
         private fun buildPostBarrierStatements(key: BarrierKey): List<IrStatement> {
             val info = analysis.barrierInfos[key] ?: return emptyList()
+            if (hasGoto) {
+                val exitLabel = exitLabels[key] ?: return emptyList()
+                return listOf(buildLabel(exitLabel))
+            }
+
             val result = mutableListOf<IrStatement>()
 
             val stopId = info.stopId
@@ -454,6 +522,10 @@ class LuaLoopLowering(
                 activeBarriers.add(barrier)
                 keyToActiveBarrier[key] = barrier
 
+                if (hasGoto && analysis.barrierInfos[key]?.needsExitLabel == true) {
+                    exitLabels[key] = nextLabel("ret")
+                }
+
                 destructureComposites(expression.statements)
 
                 keyToActiveBarrier.remove(key)
@@ -480,7 +552,35 @@ class LuaLoopLowering(
             activeBarriers.add(loopBarrier)
             keyToActiveBarrier[loopKey] = loopBarrier
 
-            if (loop in analysis.loopsNeedingContinueWrapper) {
+            val loopInfo = analysis.barrierInfos[loopKey]
+            if (hasGoto && loopInfo?.needsExitLabel == true) {
+                exitLabels[loopKey] = nextLabel("break")
+            }
+
+            if (hasGoto && loopInfo?.needsContinueLabel == true) {
+                val contLabel = nextLabel("continue")
+                continueLabels[loop] = contLabel
+
+                val transformedBody = loop.body?.transform(this, null)
+                val scopedBody =
+                    transformedBody?.let {
+                        IrBlockImpl(
+                            startOffset = it.startOffset,
+                            endOffset = it.endOffset,
+                            type = unitType,
+                            origin = null,
+                            statements = listOf(it),
+                        )
+                    }
+                loop.body =
+                    IrBlockImpl(
+                        startOffset = loop.body?.startOffset ?: loop.startOffset,
+                        endOffset = loop.body?.endOffset ?: loop.endOffset,
+                        type = unitType,
+                        origin = null,
+                        statements = listOfNotNull(scopedBody, buildLabel(contLabel)),
+                    )
+            } else if (loop in analysis.loopsNeedingContinueWrapper) {
                 val continueKey = BarrierKey.ContinueWrapper(loop)
                 val wrapperLoop =
                     IrDoWhileLoopImpl(
@@ -529,6 +629,21 @@ class LuaLoopLowering(
         override fun visitBreak(jump: IrBreak): IrExpression = translateJump(BarrierKey.Loop(jump.loop), jump)
 
         override fun visitContinue(jump: IrContinue): IrExpression {
+            if (jump in analysis.tailContinues) {
+                return IrCompositeImpl(jump.startOffset, jump.endOffset, unitType, null, emptyList())
+            }
+            if (hasGoto) {
+                val label =
+                    continueLabels[jump.loop]
+                        ?: compilationException("Missing continue label for loop", jump)
+                return buildGoto(label)
+            }
+            if (hasContinue) {
+                val innermost = activeBarriers.lastOrNull()
+                if (innermost is ActiveBarrier.Loop && innermost.irLoop === jump.loop) {
+                    return jump
+                }
+            }
             if (jump.loop !in analysis.loopsNeedingContinueWrapper) {
                 return IrCompositeImpl(jump.startOffset, jump.endOffset, unitType, null, emptyList())
             }
@@ -557,6 +672,13 @@ class LuaLoopLowering(
 
             if (targetBarrier === innermostBarrier) {
                 return buildExitStatement(innermostBarrier) as IrExpression
+            }
+
+            if (hasGoto) {
+                val exitLabel =
+                    exitLabels[targetKey]
+                        ?: compilationException("Missing exit label for crossing jump to $targetKey", originalExpression)
+                return buildGoto(exitLabel)
             }
 
             val stopId =

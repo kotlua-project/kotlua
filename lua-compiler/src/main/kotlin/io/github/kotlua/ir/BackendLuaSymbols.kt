@@ -329,6 +329,9 @@ class BackendLuaSymbols(
 
     val getPropertyCallableRef: IrSimpleFunctionSymbol by LuaReflectionCallableIds.getPropertyCallableRef.functionSymbol()
 
+    val luaGoto: IrSimpleFunctionSymbol by LuaCallableIds.luaGoto.functionSymbol()
+    val luaLabel: IrSimpleFunctionSymbol by LuaCallableIds.luaLabel.functionSymbol()
+
     override val luaCode: IrSimpleFunctionSymbol by LuaStandardClassIds.Callables.LuaCode.functionSymbol()
 
     override fun isSideEffectFree(call: IrCall): Boolean =
@@ -613,4 +616,7 @@ private object LuaCallableIds {
     val int64Equals = "int64Equals".luaCallableId
     val int64HashCode = "int64HashCode".luaCallableId
     val int64Compare = "int64Compare".luaCallableId
+
+    val luaGoto = "luaGoto".luaCallableId
+    val luaLabel = "luaLabel".luaCallableId
 }
